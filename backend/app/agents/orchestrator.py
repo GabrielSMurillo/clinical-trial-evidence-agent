@@ -78,7 +78,7 @@ def _build_grounding_prompt(
 ) -> str:
     trials = "\n".join(
         f"- {m.nct_id} | {_TRIAL_ORIGIN[m.source]} | verdict={m.eligibility_verdict} | {m.title}\n"
-        + "\n".join(f"  - [{c.status}] {c.criterion[:180]}: {c.rationale[:180]}" for c in m.criteria_checks[:6])
+        + "\n".join(f"  - [{c.status}] {c.criterion[:180]}: {c.rationale[:260]}" for c in m.criteria_checks)
         for m in matches
     )
     evidence = "\n".join(

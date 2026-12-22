@@ -101,7 +101,7 @@ Built on `from mcp.server.mcpserver import MCPServer` (supporting both `stdio` a
 
 ### 4. Google ADK 2.x Multi-Agent Pipeline (`app/agents/adk_agents.py`)
 The orchestrator retrieves trials and PubMed abstracts and computes eligibility verdicts with a rule engine. A two-agent `SequentialAgent` then explains the result:
-1. **`eligibility_verifier_agent`** — explains each rule-based verdict without changing it.
+1. **`eligibility_verifier_agent`** — explains each rule-based verdict without changing it. A live trial is never labeled `eligible`: rules check age, condition, renal function and ECOG, and the remaining free-text criteria are reported as pending review (`potential_match`).
 2. **`evidence_synthesizer_agent`** — writes the final summary, citing a `PMID` only where its abstract supports the statement.
 
 If the answer cites an `NCT` or `PMID` identifier that was not retrieved, it is discarded and the deterministic summary is returned. The agents receive this data in the prompt; the MCP server exposes the same connectors to external MCP clients.

@@ -46,6 +46,10 @@ class TrialRecord(BaseModel):
     required_biomarkers: list[str] = Field(default_factory=list)
     min_egfr: float | None = None
     max_ecog: int | None = None
+    # Live trials only: protocol line that mentions each marker. A mention may require or exclude it.
+    biomarker_mentions: dict[str, str] = Field(default_factory=dict)
+    # Live trials only: protocol criteria listed in the registry as free text.
+    free_text_criteria_count: int = 0
     inclusion_criteria: list[str] = Field(default_factory=list)
     exclusion_criteria: list[str] = Field(default_factory=list)
     url: str

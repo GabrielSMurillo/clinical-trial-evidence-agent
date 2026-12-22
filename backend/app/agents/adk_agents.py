@@ -29,7 +29,8 @@ def build_clinical_triage_pipeline(
         description="Explains the rule-based eligibility verdict of each trial.",
         instruction=(
             "Explain each trial's verdict in one line, using only the criteria checks provided. "
-            "Never change a verdict. Say which data is missing when a check is unknown."
+            "Never change a verdict. Say what needs review when a check is unknown, and point out when "
+            "the protocol line appears to conflict with the patient."
         ),
         output_key="eligibility_assessment",
     )

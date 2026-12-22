@@ -187,9 +187,67 @@ def _parse_age_years(raw: str | None, default: int) -> int:
     return val
 
 
-def _extract_min_egfr(eligibility_text: str) -> float | None:
-    match = re.search(r"eGFR\s*(?:>=|≥|>|at least)\s*(\d{2,3})", eligibility_text, re.IGNORECASE)
-    return float(match.group(1)) if match else None
+_GFR = r"(?:e?GFR|glomerular filtration rate)"
+_STAGE_FLOOR = {2: 90.0, 3: 60.0, 4: 30.0, 5: 15.0}  # CKD stage -> lowest eGFR above that stage
+_ROMAN = {"II": 2, "III": 3, "IV": 4, "V": 5}
+
+
+def _split_criteria(text: str) -> tuple[list[str], list[str]]:
+    """Split registry free text into inclusion and exclusion lines."""
+    inclusion: list[str] = []
+    exclusion: list[str] = []
+    bucket = inclusion
+    for raw in text.replace("\\", "").splitlines():
+        line = raw.strip(" *-\t")
+        low = line.lower()
+        if "exclusion criteria" in low and len(line) < 60:
+            bucket = exclusion
+        elif "inclusion criteria" in low and len(line) < 60:
+            bucket = inclusion
+        elif line:
+            bucket.append(line)
+    return inclusion, exclusion
+
+
+def _exclusion_floor(line: str) -> float | None:
+    """Lowest eGFR not excluded by this line, or None when the line is not a plain renal rule."""
+    line = re.sub(r"[,;]?\s*\b(?:and|or)$", "", line.strip(), flags=re.IGNORECASE)
+    if re.search(r"\b(?:unless|except|without)\b", line, re.IGNORECASE):
+        return None
+    found = re.search(
+        rf"{_GFR}.{{0,80}}?(?:<|≤|less than|below|under)\s*=?\s*(\d{{2,3}})", line, re.IGNORECASE
+    )
+    if found:
+        # "eGFR < 60 and UACR > 300" excludes only patients who meet both conditions.
+        combined = re.search(r"\band\b", line[found.end() :], re.IGNORECASE)
+        return None if combined else float(found.group(1))
+    if not re.search(r"\bCKD\b|chronic kidney|renal", line, re.IGNORECASE):
+        return None
+    stage = re.search(
+        r"(higher than |greater than |above |> ?)?stages?\s*(>=|≥|>)?\s*(IV|V|III|II|[2-5])\b", line, re.IGNORECASE
+    )
+    if not stage or re.search(r"\band\b", line[stage.end() :], re.IGNORECASE):
+        return None
+    token = stage.group(3).upper()
+    number = _ROMAN.get(token) or int(token)
+    if stage.group(1) or stage.group(2) == ">":
+        number += 1
+    return _STAGE_FLOOR.get(number)
+
+
+def _extract_min_egfr(inclusion: list[str], exclusion: list[str]) -> float | None:
+    """Lowest eGFR accepted by the protocol, using only rules that can be read with confidence."""
+    floors = [floor for line in exclusion if (floor := _exclusion_floor(line)) is not None]
+    required = [
+        float(match.group(1))
+        for line in inclusion
+        # Skip lines with alternatives ("creatinine <= 1.5 x ULN or eGFR > 60"): either one is enough.
+        if not re.search(r"\bor\b", line, re.IGNORECASE)
+        and (match := re.search(rf"{_GFR}[^<≤]{{0,60}}?(?:>=|≥|>|at least)\s*(\d{{2,3}})\b", line, re.IGNORECASE))
+    ]
+    if required:
+        floors.append(min(required))
+    return max(floors) if floors else None
 
 
 class ClinicalTrialsClient:
@@ -272,42 +330,30 @@ class ClinicalTrialsClient:
             if loc.get("city") or loc.get("country")
         ]
 
-        inc_lines: list[str] = []
-        exc_lines: list[str] = []
-        bucket: list[str] | None = None
-        for line in elig_text.splitlines():
-            clean = line.strip(" *-\t")
-            if not clean:
-                continue
-            low = clean.lower()
-            if "inclusion criteria" in low:
-                bucket = inc_lines
-                continue
-            if "exclusion criteria" in low:
-                bucket = exc_lines
-                continue
-            if bucket is not None and len(bucket) < 4:
-                bucket.append(clean[:180])
-
-        req_bio: list[str] = []
+        inclusion, exclusion = _split_criteria(elig_text)
+        title = ident.get("briefTitle") or ident.get("officialTitle") or nct_id
+        mentions: dict[str, str] = {}
         for marker in ("EGFR", "ALK", "PD-L1", "HER2", "BRAF"):
             # Case-sensitive whole words: "eGFR" is kidney function, and "alk" also occurs in "walk".
-            if re.search(rf"\b{re.escape(marker)}\b", f"{ident.get('briefTitle', '')}\n{elig_text}"):
-                req_bio.append(marker)
+            for line in (*inclusion, *exclusion, title):
+                if re.search(rf"\b{re.escape(marker)}\b", line):
+                    mentions[marker] = line[:180]
+                    break
 
         return TrialRecord(
             nct_id=nct_id,
-            title=ident.get("briefTitle") or ident.get("officialTitle") or nct_id,
+            title=title,
             phase=phase_label,
             status=status_mod.get("overallStatus", "UNKNOWN"),
             conditions=cond_mod.get("conditions", []),
             locations=locations or ["See ClinicalTrials.gov"],
             min_age=_parse_age_years(elig_mod.get("minimumAge"), 0),
             max_age=_parse_age_years(elig_mod.get("maximumAge"), 120),
-            required_biomarkers=req_bio,
-            min_egfr=_extract_min_egfr(elig_text),
-            inclusion_criteria=inc_lines,
-            exclusion_criteria=exc_lines,
+            biomarker_mentions=mentions,
+            free_text_criteria_count=len(inclusion) + len(exclusion),
+            min_egfr=_extract_min_egfr(inclusion, exclusion),
+            inclusion_criteria=[line[:180] for line in inclusion[:4]],
+            exclusion_criteria=[line[:180] for line in exclusion[:4]],
             url=f"https://clinicaltrials.gov/study/{nct_id}",
             source="live_api",
         )

@@ -146,7 +146,7 @@ def test_kidney_function_is_not_read_as_a_lung_cancer_gene(criteria: str, expect
     }
     trial = ClinicalTrialsClient()._parse_study(study)
     assert trial is not None
-    assert trial.required_biomarkers == expected
+    assert list(trial.biomarker_mentions) == expected
 
 
 @pytest.mark.asyncio
