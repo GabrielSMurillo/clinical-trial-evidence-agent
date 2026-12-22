@@ -2,6 +2,7 @@
 
 [![CI](https://github.com/GabrielSMurillo/clinical-trial-evidence-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/GabrielSMurillo/clinical-trial-evidence-agent/actions/workflows/ci.yml)
 [![Agent Evals](https://github.com/GabrielSMurillo/clinical-trial-evidence-agent/actions/workflows/agent-evals.yml/badge.svg)](https://github.com/GabrielSMurillo/clinical-trial-evidence-agent/actions/workflows/agent-evals.yml)
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-Vercel%20%2B%20Cloud%20Run-10B981?style=flat&logo=vercel&logoColor=white)](https://clinical-trial-evidence-agent.vercel.app)
 ![Python](https://img.shields.io/badge/Python-3.12-blue.svg)
 ![Google ADK](https://img.shields.io/badge/Google%20ADK-2.x-4285F4.svg)
 ![MCP SDK](https://img.shields.io/badge/MCP%20SDK-2.x-111827.svg)
@@ -9,7 +10,9 @@
 ![Next.js](https://img.shields.io/badge/Next.js-15.5.31-black.svg)
 ![License](https://img.shields.io/badge/License-MIT-green.svg)
 
-A production-oriented **HealthTech Multi-Agent System** for clinical trial eligibility screening and literature evidence triage — built with **Google ADK 2.x**, **MCP Python SDK 2.x (`MCPServer`)**, **FastAPI**, **Next.js 15 / React 19**, **Cloud Run** deployment manifests, automated **CI Agent Evals**, **LLM FinOps** routing & cost caps, and **role-based + PHI + prompt-injection guardrails**.
+A production-oriented **HealthTech Multi-Agent System** for clinical trial eligibility screening and literature evidence triage — built with **Google ADK 2.x**, **MCP Python SDK 2.x (`MCPServer`)**, **FastAPI**, **Next.js 15 / React 19**, **Vercel + Cloud Run** hybrid deployment, automated **CI Agent Evals**, **LLM FinOps** routing & cost caps, and **role-based + PHI + prompt-injection guardrails**.
+
+**Live Demo:** **[clinical-trial-evidence-agent.vercel.app](https://clinical-trial-evidence-agent.vercel.app)** — Next.js 15 Workbench on Vercel Hobby connected via the runtime `/api/backend/*` BFF proxy to the FastAPI + MCP 2.x + Google ADK 2.x backend on GCP Cloud Run (`us-central1`, scale-to-zero).
 
 > **Safety Notice:** Research and triage decision-support demonstration only. Built exclusively on public APIs (`ClinicalTrials.gov v2`, `PubMed E-utilities`) and 100% synthetic `Synthea`-schema patient profiles (`SYN-001`–`SYN-005`). Do **not** submit real PHI. Not medical advice or a clinical diagnosis.
 
@@ -33,6 +36,8 @@ flowchart LR
 ---
 
 ## Workbench Preview
+
+Try the interactive workbench live at **[clinical-trial-evidence-agent.vercel.app](https://clinical-trial-evidence-agent.vercel.app)** (the scale-to-zero Cloud Run backend may take a few seconds on first cold start).
 
 ### End-to-End Eligibility & Evidence Triage (`SYN-001`)
 ![Clinical Trial Evidence Agent Workbench — Eligibility Triage](docs/workbench-triage.png)
@@ -139,6 +144,8 @@ Set `GEMINI_API_KEY` in your shell or GCP Secret Manager (`deploy/cloudrun/deplo
 ---
 
 ## Cloud Run Deployment (Hybrid $0/month Recommended)
+
+Live production deployment: **[clinical-trial-evidence-agent.vercel.app](https://clinical-trial-evidence-agent.vercel.app)** (health check: `/api/backend/health`).
 
 See the full guide in [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) for the recommended **Vercel Hobby (Next.js 15 Workbench + runtime `/api/backend/*` BFF proxy) + GCP Cloud Run Always Free (FastAPI + MCP + ADK)** architecture, Artifact Registry cleanup policy (`< 0.5 GB`), Budget Alerts, and optional keyless OIDC GitHub Actions CD.
 
