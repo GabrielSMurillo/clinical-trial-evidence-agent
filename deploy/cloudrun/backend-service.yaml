@@ -9,9 +9,10 @@ spec:
     metadata:
       annotations:
         autoscaling.knative.dev/minScale: "0"
-        autoscaling.knative.dev/maxScale: "2"
+        autoscaling.knative.dev/maxScale: "1" # one in-memory FinOps ledger
         run.googleapis.com/cpu-throttling: "true"
     spec:
+      serviceAccountName: clinical-trial-api@PROJECT_ID.iam.gserviceaccount.com
       containerConcurrency: 20
       timeoutSeconds: 60
       containers:

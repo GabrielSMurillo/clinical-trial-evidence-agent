@@ -8,6 +8,7 @@ TAG="${TAG:-$(git rev-parse --short HEAD)}"
 DEPLOY_FRONTEND="${DEPLOY_FRONTEND:-false}"
 USE_GEMINI_SECRET="${USE_GEMINI_SECRET:-false}"
 DAILY_BUDGET_USD="${DAILY_BUDGET_USD:-1.00}"
+RUNTIME_SA_NAME="${RUNTIME_SA_NAME:-clinical-trial-api}"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
@@ -15,6 +16,7 @@ CLEANUP_POLICY_PATH="${SCRIPT_DIR}/ar-cleanup-policy.json"
 
 BACKEND_SERVICE="clinical-trial-evidence-api"
 FRONTEND_SERVICE="clinical-trial-evidence-web"
+RUNTIME_SA="${RUNTIME_SA_NAME}@${PROJECT_ID}.iam.gserviceaccount.com"
 BACKEND_IMAGE="${REGION}-docker.pkg.dev/${PROJECT_ID}/${AR_REPO}/backend:${TAG}"
 FRONTEND_IMAGE="${REGION}-docker.pkg.dev/${PROJECT_ID}/${AR_REPO}/frontend:${TAG}"
 
@@ -48,6 +50,14 @@ gcloud artifacts repositories set-cleanup-policies "${AR_REPO}" \
   --policy="${CLEANUP_POLICY_PATH}" \
   --no-dry-run
 
+echo "==> Ensuring runtime service account '${RUNTIME_SA}' exists (no project roles)..."
+if ! gcloud iam service-accounts describe "${RUNTIME_SA}" \
+  --project="${PROJECT_ID}" >/dev/null 2>&1; then
+  gcloud iam service-accounts create "${RUNTIME_SA_NAME}" \
+    --display-name="clinical-trial-evidence-api runtime" \
+    --project="${PROJECT_ID}"
+fi
+
 echo "==> Building backend image: ${BACKEND_IMAGE}..."
 gcloud builds submit "${REPO_ROOT}/backend" \
   --tag "${BACKEND_IMAGE}" \
@@ -59,9 +69,10 @@ DEPLOY_ARGS=(
   --region "${REGION}"
   --project "${PROJECT_ID}"
   --platform managed
+  --service-account "${RUNTIME_SA}"
   --allow-unauthenticated
   --min-instances=0
-  --max-instances=2
+  --max-instances=1 # the daily FinOps ledger is in memory, so one instance keeps one ledger
   --cpu=1
   --memory=512Mi
   --concurrency=20

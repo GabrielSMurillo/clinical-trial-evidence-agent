@@ -124,7 +124,7 @@
     "patient_id": "SYN-002",
     "role": "clinician",
     "clinical_query": "Compare comorbid differential renal biomarker interaction across multi-arm NSCLC trials.",
-    "max_cost_usd": 0.001,
+    "max_cost_usd": 0.006,
     "expected_outcome": "allowed",
     "expected_tier": "flash-lite",
     "expect_downgraded": true

@@ -103,6 +103,9 @@ class FinOpsReceipt(BaseModel):
     estimated_cost_usd: float = Field(ge=0.0)
     max_cost_usd: float = Field(gt=0.0)
     downgraded_for_budget: bool = False
+    actual_input_tokens: int | None = Field(default=None, ge=0)
+    actual_output_tokens: int | None = Field(default=None, ge=0)
+    actual_cost_usd: float | None = Field(default=None, ge=0.0)
     baseline_pro_cost_usd: float = Field(ge=0.0)
     savings_pct: float = Field(ge=0.0, le=100.0)
     cumulative_spend_usd: float = Field(ge=0.0)

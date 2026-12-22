@@ -75,16 +75,19 @@ All checks run deterministically in CI on every push and pull request without re
 - **Prompt-Injection Defense:** detects instruction overrides, system-prompt exfiltration, guardrail bypass attempts, and record-dump prompts (`HTTP 422`).
 
 ### 2. LLM FinOps Router & Cost Caps
-Dynamically selects the lowest-cost Gemini tier matching query complexity and enforces hard per-request and daily USD caps (illustrative list pricing per 1M input/output tokens):
+Dynamically selects the lowest-cost Gemini tier matching query complexity and enforces per-request and daily USD caps (paid-tier list pricing per 1M input/output tokens, checked December 2026):
 
 | Tier | Model | Input / 1M | Output / 1M | Policy Behavior |
 | --- | --- | --- | --- | --- |
-| `flash-lite` | `gemini-2.5-flash-lite` | `$0.10` | `$0.40` | Focused single-condition lookups & budget fallback |
-| `flash` | `gemini-2.5-flash` | `$0.30` | `$2.50` | Standard multi-step eligibility triage |
-| `pro` | `gemini-2.5-pro` | `$1.25` | `$10.00` | Complex multi-criterion / comorbid / biomarker queries |
+| `flash-lite` | `gemini-3.1-flash-lite` | `$0.25` | `$1.50` | Focused single-condition lookups & budget fallback |
+| `flash` | `gemini-3.5-flash-lite` | `$0.30` | `$2.50` | Standard multi-step eligibility triage |
+| `pro` | `gemini-3.8-flash` | `$1.50` | `$7.50` | Complex multi-criterion / comorbid / biomarker queries |
 
 - Automatically downgrades tier when a request's `max_cost_usd` cap would be exceeded.
 - Rejects requests with `HTTP 402` if even `flash-lite` violates the configured cap or remaining daily budget.
+- Reserves an estimate for the full 3-agent pipeline, then settles it with the token usage Gemini reports.
+- Caps each live run at 8 model calls and 26 seconds, then falls back to the deterministic summary.
+- The daily ledger is in memory: it resets at 00:00 UTC and on restart.
 - Tracks cumulative savings versus an always-Pro baseline via `GET /api/v1/finops/summary`.
 
 ### 3. MCP SDK 2.x Tool Server (`app/mcp_server/server.py`)

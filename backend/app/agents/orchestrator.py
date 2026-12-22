@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import asyncio
 import time
 import uuid
+from dataclasses import dataclass
+from typing import Any
 
 from app.agents.eligibility import evaluate_trial_eligibility
 from app.config import Settings, get_settings
@@ -36,6 +39,20 @@ class PatientNotFoundError(KeyError):
     """Raised when the requested synthetic patient ID does not exist."""
 
 
+@dataclass
+class LlmUsage:
+    """Tokens billed across every Gemini call of one triage request."""
+
+    input_tokens: int = 0
+    output_tokens: int = 0
+
+    def add(self, metadata: Any | None) -> None:
+        if metadata is None:
+            return
+        self.input_tokens += (metadata.prompt_token_count or 0) + (metadata.tool_use_prompt_token_count or 0)
+        self.output_tokens += (metadata.candidates_token_count or 0) + (metadata.thoughts_token_count or 0)
+
+
 class ClinicalTriageOrchestrator:
     """Executes guarded, FinOps-routed clinical trial & PubMed evidence triage."""
 
@@ -62,6 +79,7 @@ class ClinicalTriageOrchestrator:
     async def run_triage(self, request: TriageRequest) -> TriageReport:
         trace: list[TraceStep] = []
         request_id = f"tr-{uuid.uuid4().hex[:10]}"
+        started_at = time.perf_counter()
 
         # 1. RBAC + PHI + Prompt-Injection Guardrails
         t0 = time.perf_counter()
@@ -192,14 +210,20 @@ class ClinicalTriageOrchestrator:
         summary = self._synthesize_summary(patient, matches, citations, request.clinical_query)
         if self.settings.can_run_live_adk:
             t6 = time.perf_counter()
+            usage = LlmUsage()
+            completed = False
+            remaining = max(1.0, self.settings.triage_deadline_seconds - (t6 - started_at))
             try:
-                adk_text = await self._run_adk_live_synthesis(
-                    model_name=receipt.selected_model,
-                    patient=patient,
-                    matches=matches,
-                    citations=citations,
-                    clinical_query=request.clinical_query,
-                )
+                async with asyncio.timeout(remaining):
+                    adk_text = await self._run_adk_live_synthesis(
+                        model_name=receipt.selected_model,
+                        patient=patient,
+                        matches=matches,
+                        citations=citations,
+                        clinical_query=request.clinical_query,
+                        usage=usage,
+                    )
+                completed = True
                 if adk_text:
                     summary = adk_text
                     execution_mode = "adk_live"
@@ -232,6 +256,13 @@ class ClinicalTriageOrchestrator:
                         summary=f"ADK Runner fallback ({type(exc).__name__}); used deterministic summary.",
                     )
                 )
+            if usage.input_tokens or usage.output_tokens:
+                receipt = self.finops.settle(
+                    receipt,
+                    input_tokens=usage.input_tokens,
+                    output_tokens=usage.output_tokens,
+                    completed=completed,
+                )
 
         return TriageReport(
             request_id=request_id,
@@ -254,13 +285,15 @@ class ClinicalTriageOrchestrator:
         matches: list[TrialMatch],
         citations: list[PubMedCitation],
         clinical_query: str,
+        usage: LlmUsage,
     ) -> str:
-        """Execute the 3-agent Google ADK SequentialAgent through Runner + InMemorySessionService."""
+        """Run the 3-agent ADK pipeline and return only the synthesizer agent's final answer."""
+        from google.adk.agents.run_config import RunConfig
         from google.adk.runners import Runner
         from google.adk.sessions import InMemorySessionService
         from google.genai import types
 
-        from app.agents.adk_agents import build_clinical_triage_pipeline
+        from app.agents.adk_agents import SUMMARY_AGENT_NAME, build_clinical_triage_pipeline
 
         app_name = "clinical-trial-evidence-agent"
         session_id = f"sess-{uuid.uuid4().hex[:8]}"
@@ -293,22 +326,25 @@ class ClinicalTriageOrchestrator:
             "Produce a concise, citation-grounded triage summary citing only the provided NCT and PMID IDs."
         )
 
-        collected_chunks: list[str] = []
-        async for event in runner.run_async(
-            user_id=patient.patient_id,
-            session_id=session_id,
-            new_message=types.Content(role="user", parts=[types.Part(text=prompt)]),
-        ):
-            content = getattr(event, "content", None)
-            parts = getattr(content, "parts", None) if content else None
-            if not parts:
-                continue
-            for part in parts:
-                text = getattr(part, "text", None)
-                if text:
-                    collected_chunks.append(text.strip())
-
-        return " ".join(chunk for chunk in collected_chunks if chunk).strip()
+        summary = ""
+        try:
+            async for event in runner.run_async(
+                user_id=patient.patient_id,
+                session_id=session_id,
+                new_message=types.Content(role="user", parts=[types.Part(text=prompt)]),
+                run_config=RunConfig(max_llm_calls=self.settings.adk_max_llm_calls),
+            ):
+                usage.add(event.usage_metadata)
+                if event.error_code:
+                    raise RuntimeError(f"Gemini returned {event.error_code}")
+                if event.author != SUMMARY_AGENT_NAME or not event.is_final_response():
+                    continue
+                parts = (event.content.parts if event.content else None) or []
+                summary = "".join(p.text for p in parts if p.text and not p.thought).strip()
+        finally:
+            # Stops the MCP stdio subprocess started for this request.
+            await runner.close()
+        return summary
 
     @staticmethod
     def _synthesize_summary(

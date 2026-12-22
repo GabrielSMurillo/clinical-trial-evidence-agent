@@ -68,7 +68,7 @@ async def test_mcp_server_stdio_protocol_e2e() -> None:
 
 
 def test_adk_sequential_pipeline_builds_cleanly() -> None:
-    pipeline = build_clinical_triage_pipeline(model_name="gemini-2.5-flash")
+    pipeline = build_clinical_triage_pipeline(model_name="gemini-3.5-flash-lite")
     assert pipeline.name == "clinical_trial_evidence_pipeline"
     sub_names = [agent.name for agent in pipeline.sub_agents]
     assert sub_names == [
