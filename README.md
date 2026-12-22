@@ -55,7 +55,7 @@ Try the interactive workbench live at **[clinical-trial-evidence-agent.vercel.ap
 All checks run deterministically in CI on every push and pull request without requiring live LLM keys:
 
 - **`ruff check app evals tests`:** `0` issues
-- **`pytest tests -v`:** **`52 / 52` passed** (`test_api.py`, `test_guardrails.py`, `test_finops.py`, `test_live_eligibility.py`, `test_adk_live_runner.py`, `test_mcp_and_adk.py` including real **MCP `stdio` JSON-RPC** & **ADK `Runner`** orchestration tests, `test_evals.py`)
+- **`pytest tests -v`:** **50+ tests, all passing** (`test_api.py`, `test_guardrails.py`, `test_finops.py`, `test_live_eligibility.py`, `test_adk_live_runner.py`, `test_mcp_and_adk.py` including real **MCP `stdio` JSON-RPC** & **ADK `Runner`** orchestration tests, `test_evals.py`)
 - **`python -m evals.run_evals`:** **`13 / 13` cases passed (`100.0%`)**
 - **Live Connector Smoke Tests:** verified live responses from **ClinicalTrials.gov v2** (`NCT` studies) and **PubMed E-utilities** (`PMID` citations)
 
@@ -93,7 +93,7 @@ Dynamically selects the lowest-cost Gemini tier matching query complexity and en
 - Automatically downgrades tier when a request's `max_cost_usd` cap would be exceeded.
 - Rejects requests with `HTTP 402` if even `flash-lite` violates the configured cap or remaining daily budget.
 - Reserves an estimate for the full pipeline, then settles it with the token usage Gemini reports.
-- Caps each live run at 4 model calls and 26 seconds, then falls back to the deterministic summary.
+- Retries Gemini server errors (`5xx`) up to twice per call. Each live run is capped at 4 model calls and 26 seconds, then falls back to the deterministic summary.
 - The daily ledger is in memory: it resets at 00:00 UTC and on restart.
 - Tracks cumulative savings versus an always-Flash baseline via `GET /api/v1/finops/summary`.
 
@@ -187,7 +187,7 @@ clinical-trial-evidence-agent/
 │   │   ├── main.py            # FastAPI entrypoint
 │   │   └── schemas.py         # Strict Pydantic v2 schemas
 │   ├── evals/                 # 13-case golden dataset & CI evaluation harness
-│   ├── tests/                 # 52 unit, API, MCP stdio/ADK Runner & eval regression tests
+│   ├── tests/                 # 50+ unit, API, MCP stdio/ADK Runner & eval regression tests
 │   ├── .dockerignore
 │   ├── Dockerfile
 │   └── pyproject.toml

@@ -3,11 +3,21 @@
 from __future__ import annotations
 
 from google.adk.agents import LlmAgent, SequentialAgent
-from google.adk.models import BaseLlm
+from google.adk.models import BaseLlm, Gemini
 from google.genai import types
 
 # Only this agent's final answer is shown to the user.
 SUMMARY_AGENT_NAME = "evidence_synthesizer_agent"
+
+
+# Gemini sometimes answers 503 for a moment under load. 429 is left out: retrying it only burns quota.
+_RETRY_OPTIONS = types.HttpRetryOptions(
+    attempts=3,
+    initial_delay=0.5,
+    max_delay=2.0,
+    jitter=0.5,
+    http_status_codes=[500, 502, 503, 504],
+)
 
 
 def _generation_config() -> types.GenerateContentConfig:
@@ -22,9 +32,13 @@ def build_clinical_triage_pipeline(
     model_name: str | BaseLlm = "gemini-3.5-flash-lite",
 ) -> SequentialAgent:
     """Build the two-agent workflow. Patient, trials and evidence arrive in the prompt."""
+    model = (
+        Gemini(model=model_name, retry_options=_RETRY_OPTIONS) if isinstance(model_name, str) else model_name
+    )
+
     eligibility_verifier_agent = LlmAgent(
         name="eligibility_verifier_agent",
-        model=model_name,
+        model=model,
         generate_content_config=_generation_config(),
         description="Explains the rule-based eligibility verdict of each trial.",
         instruction=(
@@ -37,7 +51,7 @@ def build_clinical_triage_pipeline(
 
     evidence_synthesizer_agent = LlmAgent(
         name=SUMMARY_AGENT_NAME,
-        model=model_name,
+        model=model,
         generate_content_config=_generation_config(),
         description="Writes the final triage summary from the assessment and the PubMed abstracts.",
         instruction=(
