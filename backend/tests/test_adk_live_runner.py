@@ -1,7 +1,11 @@
 """Run the real ADK Runner against a scripted model (no API key needed)."""
 
 import asyncio
-from collections.abc import AsyncGenerator
+import json
+from collections.abc import AsyncGenerator, Iterator
+from contextlib import contextmanager
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from threading import Thread
 
 import pytest
 from google.adk.models import BaseLlm, LlmRequest, LlmResponse
@@ -93,6 +97,69 @@ async def test_llm_call_cap_stops_the_run(monkeypatch: pytest.MonkeyPatch) -> No
     assert report.execution_mode == "deterministic"
     assert len(llm.prompts) == 1
     assert report.finops.cumulative_spend_usd >= report.finops.estimated_cost_usd
+
+
+@contextmanager
+def _fake_gemini(statuses: list[int]) -> Iterator[tuple[str, list[int]]]:
+    """Serve the Gemini REST API locally, answering 200 once the given statuses run out."""
+    sent: list[int] = []
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_POST(self) -> None:
+            self.rfile.read(int(self.headers["Content-Length"]))
+            status = statuses[len(sent)] if len(sent) < len(statuses) else 200
+            sent.append(status)
+            if status == 200:
+                content = {"role": "model", "parts": [{"text": "Summary citing PMID:37272521."}]}
+                payload: dict = {"candidates": [{"content": content, "finishReason": "STOP"}]}
+            else:
+                payload = {"error": {"code": status, "message": "try later", "status": "UNAVAILABLE"}}
+            body = json.dumps(payload).encode()
+            self.send_response(status)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *args: object) -> None:
+            pass
+
+    server = HTTPServer(("127.0.0.1", 0), Handler)
+    Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        yield f"http://127.0.0.1:{server.server_port}", sent
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("statuses", "expected_mode", "expected_sent"),
+    [
+        ([503], "adk_live", [503, 200, 200]),
+        ([200, 503, 503], "adk_live", [200, 503, 503, 200]),
+        ([503, 503, 503], "deterministic", [503, 503, 503]),
+        ([429], "deterministic", [429]),
+    ],
+)
+async def test_gemini_overload_is_retried(
+    monkeypatch: pytest.MonkeyPatch, statuses: list[int], expected_mode: str, expected_sent: list[int]
+) -> None:
+    with _fake_gemini(statuses) as (url, sent):
+        monkeypatch.setenv("GOOGLE_GEMINI_BASE_URL", url)
+        monkeypatch.setenv("GEMINI_API_KEY", "unused")
+        monkeypatch.delenv("GOOGLE_API_KEY", raising=False)
+        monkeypatch.delenv("GOOGLE_GENAI_USE_VERTEXAI", raising=False)
+        orchestrator = ClinicalTriageOrchestrator(
+            settings=Settings(gemini_api_key="unused", use_live_apis=False)
+        )
+        report = await orchestrator.run_triage(
+            TriageRequest(patient_id="SYN-001", clinical_query="Find COPD trials")
+        )
+
+    assert sent == expected_sent
+    assert report.execution_mode == expected_mode, report.trace[-1].summary
 
 
 def test_known_ids_and_plain_numbers_are_accepted() -> None:
