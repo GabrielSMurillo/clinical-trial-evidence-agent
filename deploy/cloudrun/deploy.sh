@@ -10,6 +10,23 @@ USE_GEMINI_SECRET="${USE_GEMINI_SECRET:-false}"
 DAILY_BUDGET_USD="${DAILY_BUDGET_USD:-1.00}"
 RUNTIME_SA_NAME="${RUNTIME_SA_NAME:-clinical-trial-api}"
 
+# Outside CI, never deploy with whichever gcloud account happens to be active: prefer the
+# "personal" configuration when it exists, and require its project to match PROJECT_ID.
+if [[ "${CI:-false}" != "true" ]]; then
+  if [[ -z "${CLOUDSDK_ACTIVE_CONFIG_NAME:-}" ]] &&
+    gcloud config configurations describe personal >/dev/null 2>&1; then
+    export CLOUDSDK_ACTIVE_CONFIG_NAME=personal
+  fi
+  ACTIVE_PROJECT="$(gcloud config get-value project 2>/dev/null || true)"
+  if [[ "${ACTIVE_PROJECT}" != "${PROJECT_ID}" ]]; then
+    echo "ERROR: active gcloud project is '${ACTIVE_PROJECT:-unset}', not '${PROJECT_ID}'." >&2
+    echo "Set CLOUDSDK_ACTIVE_CONFIG_NAME to the configuration that owns '${PROJECT_ID}'." >&2
+    echo "Change the active project only if that account is the right one." >&2
+    exit 1
+  fi
+  echo "==> Deploying as $(gcloud config get-value account 2>/dev/null) to ${PROJECT_ID}"
+fi
+
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
 CLEANUP_POLICY_PATH="${SCRIPT_DIR}/ar-cleanup-policy.json"

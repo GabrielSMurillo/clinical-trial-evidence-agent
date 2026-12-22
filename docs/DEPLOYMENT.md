@@ -45,6 +45,8 @@ cd clinical-trial-evidence-agent
 ./deploy/cloudrun/deploy.sh
 ```
 
+Outside CI, the script uses the gcloud configuration named `personal` if you have one, and stops before changing anything if the active project is not `PROJECT_ID`.
+
 At the end of the script, copy the printed **`Backend API URL`** (e.g., `https://clinical-trial-evidence-api-xxxxx-uc.a.run.app`).
 
 ---
