@@ -50,7 +50,7 @@ flowchart LR
 All checks run deterministically in CI on every push and pull request without requiring live LLM keys:
 
 - **`ruff check app evals tests`:** `0` issues
-- **`pytest tests -v`:** **`20 / 20` passed** (`test_api.py`, `test_guardrails.py`, `test_finops.py`, `test_mcp_and_adk.py` including real **MCP `stdio` JSON-RPC** & **ADK `Runner`** orchestration tests, `test_evals.py`)
+- **`pytest tests -v`:** **`52 / 52` passed** (`test_api.py`, `test_guardrails.py`, `test_finops.py`, `test_live_eligibility.py`, `test_adk_live_runner.py`, `test_mcp_and_adk.py` including real **MCP `stdio` JSON-RPC** & **ADK `Runner`** orchestration tests, `test_evals.py`)
 - **`python -m evals.run_evals`:** **`13 / 13` cases passed (`100.0%`)**
 - **Live Connector Smoke Tests:** verified live responses from **ClinicalTrials.gov v2** (`NCT` studies) and **PubMed E-utilities** (`PMID` citations)
 
@@ -180,7 +180,7 @@ clinical-trial-evidence-agent/
 │   │   ├── main.py            # FastAPI entrypoint
 │   │   └── schemas.py         # Strict Pydantic v2 schemas
 │   ├── evals/                 # 13-case golden dataset & CI evaluation harness
-│   ├── tests/                 # 20 unit, API, MCP stdio/ADK Runner & eval regression tests
+│   ├── tests/                 # 52 unit, API, MCP stdio/ADK Runner & eval regression tests
 │   ├── .dockerignore
 │   ├── Dockerfile
 │   └── pyproject.toml

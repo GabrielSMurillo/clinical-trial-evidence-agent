@@ -8,7 +8,7 @@ This repository ships a **$0/month**, scale-to-zero, production-hardened deploym
 Browser ──► Vercel Hobby (Next.js 15 Workbench)
                 │  same-origin /api/backend/* (runtime BFF proxy, allowlisted paths)
                 ▼
-            GCP Cloud Run Always Free (FastAPI + MCP 2.x + Google ADK 2.x)
+            GCP Cloud Run Always Free (FastAPI + Google ADK 2.x)
                 ├─ Artifact Registry (cleanup policy keeps repo < 0.5 GB)
                 ├─ Optional Secret Manager (GEMINI_API_KEY, DAILY_BUDGET_USD=1.00)
                 └─ Public APIs: ClinicalTrials.gov v2 · PubMed E-utilities
