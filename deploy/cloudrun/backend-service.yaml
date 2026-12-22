@@ -9,7 +9,8 @@ spec:
     metadata:
       annotations:
         autoscaling.knative.dev/minScale: "0"
-        autoscaling.knative.dev/maxScale: "5"
+        autoscaling.knative.dev/maxScale: "2"
+        run.googleapis.com/cpu-throttling: "true"
     spec:
       containerConcurrency: 20
       timeoutSeconds: 60
@@ -25,13 +26,28 @@ spec:
             - name: DEFAULT_MAX_COST_USD
               value: "0.05"
             - name: DAILY_BUDGET_USD
-              value: "5.00"
-            - name: GEMINI_API_KEY
-              valueFrom:
-                secretKeyRef:
-                  name: gemini-api-key
-                  key: latest
+              value: "1.00"
+            # Optional: uncomment after creating the secret in Secret Manager
+            # (or deploy with USE_GEMINI_SECRET=true ./deploy/cloudrun/deploy.sh)
+            # - name: GEMINI_API_KEY
+            #   valueFrom:
+            #     secretKeyRef:
+            #       name: gemini-api-key
+            #       key: latest
+          startupProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            initialDelaySeconds: 2
+            periodSeconds: 5
+            failureThreshold: 6
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            periodSeconds: 30
+            failureThreshold: 3
           resources:
             limits:
               cpu: "1"
-              memory: 1Gi
+              memory: 512Mi

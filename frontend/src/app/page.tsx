@@ -23,7 +23,7 @@ import type {
   UserRole,
 } from '@/lib/types';
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080';
+const API_BASE = '/api/backend';
 
 const VERDICT_STYLES = {
   eligible: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40',
@@ -95,7 +95,7 @@ export default function HomePage() {
       }
     } catch {
       setErrorMsg(
-        `Could not reach FastAPI backend at ${API_BASE}. Start it with "make backend-dev" or "docker compose up".`
+        `Could not reach FastAPI backend via ${API_BASE}. Check BACKEND_API_URL in production, or run "make backend-dev" / "docker compose up" locally.`
       );
     } finally {
       setLoading(false);

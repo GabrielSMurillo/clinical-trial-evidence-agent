@@ -9,7 +9,8 @@ spec:
     metadata:
       annotations:
         autoscaling.knative.dev/minScale: "0"
-        autoscaling.knative.dev/maxScale: "3"
+        autoscaling.knative.dev/maxScale: "2"
+        run.googleapis.com/cpu-throttling: "true"
     spec:
       containerConcurrency: 40
       timeoutSeconds: 30
@@ -18,7 +19,8 @@ spec:
           ports:
             - containerPort: 3000
           env:
-            - name: NEXT_PUBLIC_API_URL
+            # Runtime upstream URL consumed by Next.js BFF route (/api/backend/*)
+            - name: BACKEND_API_URL
               value: https://clinical-trial-evidence-api-HASH-uc.a.run.app
           resources:
             limits:
