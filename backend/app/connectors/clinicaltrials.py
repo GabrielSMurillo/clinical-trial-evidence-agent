@@ -1,4 +1,4 @@
-"""ClinicalTrials.gov API v2 connector with deterministic offline public snapshot."""
+"""ClinicalTrials.gov API v2 connector with clearly labeled synthetic offline fixtures."""
 
 from __future__ import annotations
 
@@ -8,10 +8,17 @@ import httpx
 
 from app.schemas import TrialRecord
 
-CURATED_TRIALS: list[TrialRecord] = [
+# These trials are invented so eligibility rules can be tested offline. They are not registered
+# studies: the NCT999990xx identifiers do not exist on ClinicalTrials.gov.
+SYNTHETIC_TRIAL_URL = (
+    "https://github.com/GabrielSMurillo/clinical-trial-evidence-agent/"
+    "blob/main/backend/app/connectors/clinicaltrials.py"
+)
+
+SYNTHETIC_TRIALS: list[TrialRecord] = [
     TrialRecord(
-        nct_id="NCT05841218",
-        title="Biomarker-Guided Biologic Therapy in Eosinophilic GOLD III-IV COPD",
+        nct_id="NCT99999001",
+        title="[Synthetic demo] Biomarker-Guided Biologic Therapy in Eosinophilic GOLD III-IV COPD",
         phase="Phase 3",
         status="RECRUITING",
         conditions=["Chronic Obstructive Pulmonary Disease", "COPD", "Emphysema"],
@@ -29,12 +36,12 @@ CURATED_TRIALS: list[TrialRecord] = [
             "Severe renal impairment (eGFR < 30 mL/min/1.73m2)",
             "ECOG performance status >= 3",
         ],
-        url="https://clinicaltrials.gov/study/NCT05841218",
-        source="curated_public_snapshot",
+        url=SYNTHETIC_TRIAL_URL,
+        source="synthetic_fixture",
     ),
     TrialRecord(
-        nct_id="NCT05910342",
-        title="Digital Acoustic Home Monitoring for Early COPD Exacerbation Triage",
+        nct_id="NCT99999002",
+        title="[Synthetic demo] Digital Acoustic Home Monitoring for Early COPD Exacerbation Triage",
         phase="Phase 2",
         status="RECRUITING",
         conditions=["COPD", "Chronic Obstructive Pulmonary Disease", "Respiratory Disease"],
@@ -50,12 +57,12 @@ CURATED_TRIALS: list[TrialRecord] = [
         exclusion_criteria=[
             "Severe renal failure (eGFR < 30 mL/min/1.73m2)",
         ],
-        url="https://clinicaltrials.gov/study/NCT05910342",
-        source="curated_public_snapshot",
+        url=SYNTHETIC_TRIAL_URL,
+        source="synthetic_fixture",
     ),
     TrialRecord(
-        nct_id="NCT06024511",
-        title="Next-Generation EGFR TKI Consolidation in Stage IIIB EGFR-Mutant NSCLC",
+        nct_id="NCT99999003",
+        title="[Synthetic demo] Next-Generation EGFR TKI Consolidation in Stage IIIB EGFR-Mutant NSCLC",
         phase="Phase 3",
         status="RECRUITING",
         conditions=["Non-Small Cell Lung Cancer", "NSCLC", "Lung Adenocarcinoma"],
@@ -74,12 +81,12 @@ CURATED_TRIALS: list[TrialRecord] = [
             "Prior EGFR TKI exposure",
             "eGFR < 45 mL/min/1.73m2",
         ],
-        url="https://clinicaltrials.gov/study/NCT06024511",
-        source="curated_public_snapshot",
+        url=SYNTHETIC_TRIAL_URL,
+        source="synthetic_fixture",
     ),
     TrialRecord(
-        nct_id="NCT05789104",
-        title="Targeted Antibody-Drug Conjugate Study in Advanced NSCLC (All Comers)",
+        nct_id="NCT99999004",
+        title="[Synthetic demo] Targeted Antibody-Drug Conjugate Study in Advanced NSCLC (All Comers)",
         phase="Phase 2",
         status="RECRUITING",
         conditions=["Non-Small Cell Lung Cancer", "NSCLC"],
@@ -96,12 +103,12 @@ CURATED_TRIALS: list[TrialRecord] = [
             "ECOG >= 2",
             "eGFR < 30 mL/min/1.73m2",
         ],
-        url="https://clinicaltrials.gov/study/NCT05789104",
-        source="curated_public_snapshot",
+        url=SYNTHETIC_TRIAL_URL,
+        source="synthetic_fixture",
     ),
     TrialRecord(
-        nct_id="NCT05998422",
-        title="AI-Assisted Fundus Screening & Early Intervention in Moderate Diabetic Retinopathy",
+        nct_id="NCT99999005",
+        title="[Synthetic demo] AI-Assisted Fundus Screening & Early Intervention in Moderate Diabetic Retinopathy",
         phase="Phase 3",
         status="RECRUITING",
         conditions=["Diabetic Retinopathy", "Type 2 Diabetes Mellitus"],
@@ -118,12 +125,12 @@ CURATED_TRIALS: list[TrialRecord] = [
             "eGFR < 40 mL/min/1.73m2",
             "Proliferative diabetic retinopathy",
         ],
-        url="https://clinicaltrials.gov/study/NCT05998422",
-        source="curated_public_snapshot",
+        url=SYNTHETIC_TRIAL_URL,
+        source="synthetic_fixture",
     ),
     TrialRecord(
-        nct_id="NCT06110837",
-        title="Cardiometabolic SGLT2 Combination Therapy in Symptomatic HFrEF (NYHA II-III)",
+        nct_id="NCT99999006",
+        title="[Synthetic demo] Cardiometabolic SGLT2 Combination Therapy in Symptomatic HFrEF (NYHA II-III)",
         phase="Phase 3",
         status="RECRUITING",
         conditions=["Heart Failure", "HFrEF", "Reduced Ejection Fraction"],
@@ -140,12 +147,12 @@ CURATED_TRIALS: list[TrialRecord] = [
             "Severe CKD with eGFR < 30 mL/min/1.73m2",
             "Hyperkalemia > 5.5 mmol/L",
         ],
-        url="https://clinicaltrials.gov/study/NCT06110837",
-        source="curated_public_snapshot",
+        url=SYNTHETIC_TRIAL_URL,
+        source="synthetic_fixture",
     ),
     TrialRecord(
-        nct_id="NCT06055190",
-        title="Adult Biologic Escalation Trial for Persistent Asthma (>= 18 Years)",
+        nct_id="NCT99999007",
+        title="[Synthetic demo] Adult Biologic Escalation Trial for Persistent Asthma (>= 18 Years)",
         phase="Phase 3",
         status="RECRUITING",
         conditions=["Asthma", "Moderate Persistent Asthma", "Allergic Rhinitis"],
@@ -162,8 +169,8 @@ CURATED_TRIALS: list[TrialRecord] = [
             "Pediatric participants aged < 18 years",
             "eGFR < 30 mL/min/1.73m2",
         ],
-        url="https://clinicaltrials.gov/study/NCT06055190",
-        source="curated_public_snapshot",
+        url=SYNTHETIC_TRIAL_URL,
+        source="synthetic_fixture",
     ),
 ]
 
@@ -186,7 +193,7 @@ def _extract_min_egfr(eligibility_text: str) -> float | None:
 
 
 class ClinicalTrialsClient:
-    """Async client for ClinicalTrials.gov API v2 with curated offline fallback."""
+    """Async client for ClinicalTrials.gov API v2 with synthetic offline fallback."""
 
     BASE_URL = "https://clinicaltrials.gov/api/v2/studies"
 
@@ -207,7 +214,7 @@ class ClinicalTrialsClient:
                     return live
             except Exception:
                 pass
-        return self._search_curated(condition=condition, status=status, max_results=max_results)
+        return self._search_synthetic(condition=condition, status=status, max_results=max_results)
 
     async def get_study(self, nct_id: str, use_live_api: bool = False) -> TrialRecord | None:
         nct_id = nct_id.strip().upper()
@@ -221,7 +228,7 @@ class ClinicalTrialsClient:
                             return parsed
             except Exception:
                 pass
-        for trial in CURATED_TRIALS:
+        for trial in SYNTHETIC_TRIALS:
             if trial.nct_id == nct_id:
                 return trial
         return None
@@ -304,10 +311,10 @@ class ClinicalTrialsClient:
             source="live_api",
         )
 
-    def _search_curated(self, condition: str, status: str, max_results: int) -> list[TrialRecord]:
+    def _search_synthetic(self, condition: str, status: str, max_results: int) -> list[TrialRecord]:
         tokens = [t for t in re.split(r"[^a-z0-9]+", condition.lower()) if len(t) >= 3]
         scored: list[tuple[int, TrialRecord]] = []
-        for trial in CURATED_TRIALS:
+        for trial in SYNTHETIC_TRIALS:
             if status and trial.status.upper() != status.upper():
                 continue
             haystack = " ".join([trial.title, *trial.conditions, *trial.inclusion_criteria]).lower()
@@ -316,5 +323,5 @@ class ClinicalTrialsClient:
                 scored.append((score, trial))
         scored.sort(key=lambda item: item[0], reverse=True)
         if not scored:
-            return CURATED_TRIALS[:max_results]
+            return SYNTHETIC_TRIALS[:max_results]
         return [trial for _, trial in scored[:max_results]]

@@ -21,8 +21,8 @@ class Settings(BaseSettings):
     request_timeout_seconds: float = 8.0
     # Total time for a triage request; must stay below the 30 s timeout of the Next.js BFF proxy.
     triage_deadline_seconds: float = 26.0
-    # Hard ceiling on Gemini calls per triage (3 agents plus their MCP tool rounds).
-    adk_max_llm_calls: int = 8
+    # Hard ceiling on Gemini calls per triage (2 agents, one call each).
+    adk_max_llm_calls: int = 4
     cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000,https://portfolio-gabriel-murillo.vercel.app"
     cors_origin_regex: str | None = None
 

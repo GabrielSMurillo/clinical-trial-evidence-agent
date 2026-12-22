@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import re
 import time
 import uuid
 from dataclasses import dataclass
@@ -51,6 +52,44 @@ class LlmUsage:
             return
         self.input_tokens += (metadata.prompt_token_count or 0) + (metadata.tool_use_prompt_token_count or 0)
         self.output_tokens += (metadata.candidates_token_count or 0) + (metadata.thoughts_token_count or 0)
+
+
+class UngroundedCitationError(RuntimeError):
+    """Raised when the model cites an NCT or PMID identifier that was not retrieved."""
+
+
+def find_unknown_ids(text: str, matches: list[TrialMatch], citations: list[PubMedCitation]) -> set[str]:
+    """Return NCT and PMID identifiers in the text that are not in the retrieved results."""
+    known = {m.nct_id for m in matches} | {c.pmid for c in citations}
+    cited = {f"NCT{digits}" for digits in re.findall(r"NCT\s?(\d+)", text, re.IGNORECASE)}
+    cited |= set(re.findall(r"PMIDs?[:\s#]*(\d+)", text, re.IGNORECASE))
+    cited |= set(re.findall(r"(?<![\w.])\d{8}(?!\w)", text))
+    return cited - known
+
+
+def _build_grounding_prompt(
+    patient: SyntheaPatient,
+    matches: list[TrialMatch],
+    citations: list[PubMedCitation],
+    clinical_query: str,
+) -> str:
+    trials = "\n".join(
+        f"- {m.nct_id} | verdict={m.eligibility_verdict} | {m.title}\n"
+        + "\n".join(f"  - [{c.status}] {c.criterion[:180]}: {c.rationale[:180]}" for c in m.criteria_checks[:6])
+        for m in matches
+    )
+    evidence = "\n".join(
+        f"- PMID:{c.pmid} | {c.title} ({c.journal}, {c.pub_date})\n"
+        f"  Abstract: {c.abstract[:3000] or 'unavailable'}"
+        for c in citations
+    )
+    return (
+        f"Query: {clinical_query}\n\n"
+        f"Synthetic patient {patient.patient_id}: {patient.age}{patient.sex}, "
+        f"conditions={patient.conditions}, biomarkers={patient.biomarkers}, labs={patient.labs}\n\n"
+        f"Trials (verdicts come from a rule engine):\n{trials}\n\n"
+        f"PubMed articles:\n{evidence}"
+    )
 
 
 class ClinicalTriageOrchestrator:
@@ -113,7 +152,7 @@ class ClinicalTriageOrchestrator:
         trace.append(
             TraceStep(
                 agent="trial_discovery_agent",
-                tool="mcp:load_synthetic_patient",
+                tool="connector:load_synthetic_patient",
                 status="ok",
                 latency_ms=round((time.perf_counter() - t1) * 1000, 2),
                 summary=f"Loaded synthetic profile {patient.patient_id} ({patient.age}{patient.sex}).",
@@ -140,22 +179,24 @@ class ClinicalTriageOrchestrator:
             )
         )
 
-        # 4. Trial Discovery via ClinicalTrials.gov v2 (or curated snapshot)
+        use_live = request.use_live_apis or self.settings.use_live_apis
+
+        # 4. Trial Discovery via ClinicalTrials.gov v2 (or synthetic fixtures)
         t3 = time.perf_counter()
         primary_condition = patient.conditions[0]
         raw_trials = await self.trials_client.search_studies(
             condition=primary_condition,
             status="RECRUITING",
             max_results=request.max_trials,
-            use_live_api=request.use_live_apis or self.settings.use_live_apis,
+            use_live_api=use_live,
         )
         trial_source_status = (
-            "ok" if all(t.source == "live_api" for t in raw_trials) or not request.use_live_apis else "fallback"
+            "ok" if all(t.source == "live_api" for t in raw_trials) or not use_live else "fallback"
         )
         trace.append(
             TraceStep(
                 agent="trial_discovery_agent",
-                tool="mcp:search_clinical_trials",
+                tool="connector:search_clinical_trials",
                 status=trial_source_status,
                 latency_ms=round((time.perf_counter() - t3) * 1000, 2),
                 summary=f"Retrieved {len(raw_trials)} recruiting studies for '{primary_condition}'.",
@@ -190,15 +231,15 @@ class ClinicalTriageOrchestrator:
         citations: list[PubMedCitation] = await self.pubmed_client.search_evidence(
             query=evidence_query,
             max_results=3,
-            use_live_api=request.use_live_apis or self.settings.use_live_apis,
+            use_live_api=use_live,
         )
         pubmed_status = (
-            "ok" if all(c.source == "live_api" for c in citations) or not request.use_live_apis else "fallback"
+            "ok" if all(c.source == "live_api" for c in citations) or not use_live else "fallback"
         )
         trace.append(
             TraceStep(
                 agent="evidence_synthesizer_agent",
-                tool="mcp:search_pubmed_evidence",
+                tool="connector:search_pubmed_evidence",
                 status=pubmed_status,
                 latency_ms=round((time.perf_counter() - t5) * 1000, 2),
                 summary=f"Grounded summary with {len(citations)} PubMed citation(s).",
@@ -287,7 +328,7 @@ class ClinicalTriageOrchestrator:
         clinical_query: str,
         usage: LlmUsage,
     ) -> str:
-        """Run the 3-agent ADK pipeline and return only the synthesizer agent's final answer."""
+        """Run the ADK pipeline and return only the synthesizer agent's final answer."""
         from google.adk.agents.run_config import RunConfig
         from google.adk.runners import Runner
         from google.adk.sessions import InMemorySessionService
@@ -312,19 +353,7 @@ class ClinicalTriageOrchestrator:
             auto_create_session=True,
         )
 
-        trial_brief = [
-            f"{m.nct_id} ({m.eligibility_verdict}, score={m.eligibility_score}): {m.title}"
-            for m in matches
-        ]
-        pubmed_brief = [f"PMID:{c.pmid} - {c.title} ({c.journal}, {c.pub_date})" for c in citations]
-        prompt = (
-            f"Query: {clinical_query}\n"
-            f"Synthetic Patient: {patient.patient_id} ({patient.age}{patient.sex}), "
-            f"conditions={patient.conditions}, biomarkers={patient.biomarkers}, labs={patient.labs}\n"
-            f"Evaluated Trials: {trial_brief}\n"
-            f"Grounded Citations: {pubmed_brief}\n"
-            "Produce a concise, citation-grounded triage summary citing only the provided NCT and PMID IDs."
-        )
+        prompt = _build_grounding_prompt(patient, matches, citations, clinical_query)
 
         summary = ""
         try:
@@ -342,8 +371,10 @@ class ClinicalTriageOrchestrator:
                 parts = (event.content.parts if event.content else None) or []
                 summary = "".join(p.text for p in parts if p.text and not p.thought).strip()
         finally:
-            # Stops the MCP stdio subprocess started for this request.
             await runner.close()
+        unknown_ids = find_unknown_ids(summary, matches, citations)
+        if unknown_ids:
+            raise UngroundedCitationError(", ".join(sorted(unknown_ids)))
         return summary
 
     @staticmethod

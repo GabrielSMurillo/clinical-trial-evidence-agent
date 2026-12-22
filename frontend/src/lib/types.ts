@@ -33,7 +33,7 @@ export interface TrialMatch {
   eligibility_verdict: 'eligible' | 'potential_match' | 'ineligible';
   criteria_checks: CriterionAssessment[];
   url: string;
-  source: 'live_api' | 'curated_public_snapshot';
+  source: 'live_api' | 'synthetic_fixture';
 }
 
 export interface PubMedCitation {

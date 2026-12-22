@@ -33,7 +33,7 @@ class SyntheaPatient(BaseModel):
 
 
 class TrialRecord(BaseModel):
-    """Normalized clinical trial record from ClinicalTrials.gov v2 or curated fallback."""
+    """Normalized clinical trial record from ClinicalTrials.gov v2 or a synthetic fixture."""
 
     nct_id: str = Field(pattern=r"^NCT\d{8}$")
     title: str
@@ -49,7 +49,7 @@ class TrialRecord(BaseModel):
     inclusion_criteria: list[str] = Field(default_factory=list)
     exclusion_criteria: list[str] = Field(default_factory=list)
     url: str
-    source: Literal["live_api", "curated_public_snapshot"] = "curated_public_snapshot"
+    source: Literal["live_api", "synthetic_fixture"] = "synthetic_fixture"
 
 
 class CriterionAssessment(BaseModel):
@@ -70,7 +70,7 @@ class TrialMatch(BaseModel):
     eligibility_verdict: EligibilityVerdict
     criteria_checks: list[CriterionAssessment]
     url: str
-    source: Literal["live_api", "curated_public_snapshot"]
+    source: Literal["live_api", "synthetic_fixture"]
 
 
 class PubMedCitation(BaseModel):
@@ -82,6 +82,8 @@ class PubMedCitation(BaseModel):
     url: str
     relevance_note: str
     source: Literal["live_api", "curated_public_snapshot"] = "curated_public_snapshot"
+    # Used only to ground the model; not returned by the API.
+    abstract: str = Field(default="", exclude=True, repr=False)
 
 
 class GuardrailDecision(BaseModel):

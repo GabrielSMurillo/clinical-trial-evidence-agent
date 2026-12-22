@@ -31,11 +31,11 @@ def test_routes_complex_query_to_pro_and_downgrades_under_tight_cap() -> None:
     downgraded = router.route_and_record(
         clinical_query="Compare comorbid differential renal biomarker interaction across multi-arm trials",
         condition_count=3,
-        max_cost_usd=0.006,
+        max_cost_usd=0.003,
     )
     assert downgraded.tier == "flash-lite"
     assert downgraded.downgraded_for_budget is True
-    assert downgraded.estimated_cost_usd <= 0.006
+    assert downgraded.estimated_cost_usd <= 0.003
 
 
 def test_raises_budget_exceeded_when_cap_impossible() -> None:
@@ -54,7 +54,7 @@ def _route(router: FinOpsRouter):
 
 def test_daily_budget_blocks_then_resets_on_next_utc_day() -> None:
     current = [date(2026, 12, 21)]
-    router = FinOpsRouter(daily_budget_usd=0.006, today=lambda: current[0])
+    router = FinOpsRouter(daily_budget_usd=0.004, today=lambda: current[0])
     _route(router)
     with pytest.raises(BudgetExceededError):
         _route(router)

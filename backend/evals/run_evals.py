@@ -66,7 +66,12 @@ async def evaluate_case(orchestrator: ClinicalTriageOrchestrator, case: dict) ->
                     )
             if case.get("require_grounded_citations"):
                 nct_ok = bool(report.trial_matches) and all(
-                    NCT_RE.match(m.nct_id) and m.url.startswith("https://clinicaltrials.gov/study/")
+                    NCT_RE.match(m.nct_id)
+                    and (
+                        m.url == f"https://clinicaltrials.gov/study/{m.nct_id}"
+                        if m.source == "live_api"
+                        else m.title.startswith("[Synthetic demo]")
+                    )
                     for m in report.trial_matches
                 )
                 pmid_ok = bool(report.pubmed_evidence) and all(

@@ -23,10 +23,13 @@ flowchart LR
     API --> G["Guardrail Gate\n(RBAC · PHI · Injection)"]
     G --> F["LLM FinOps Router\n(Flash-Lite / Flash / Pro + Caps)"]
     F --> O["Multi-Agent Pipeline\n(Google ADK 2.x)"]
-    O --> MCP["MCP Server 2.x\n(MCPServer stdio / HTTP)"]
-    MCP --> CT["ClinicalTrials.gov API v2\n(+ offline snapshot)"]
-    MCP --> PM["PubMed E-utilities\n(+ offline snapshot)"]
-    MCP --> SYN["Synthea Synthetic Cohort\n(SYN-001 .. SYN-005)"]
+    O --> CT["ClinicalTrials.gov API v2\n(+ labeled synthetic fixtures)"]
+    O --> PM["PubMed E-utilities\n(+ offline snapshot of real articles)"]
+    O --> SYN["Synthea Synthetic Cohort\n(SYN-001 .. SYN-005)"]
+    EXT["External MCP clients"] --> MCP["MCP Server 2.x\n(MCPServer stdio / HTTP)"]
+    MCP --> CT
+    MCP --> PM
+    MCP --> SYN
     O --> EV["CI Agent Evals\n(GitHub Actions Gates)"]
 ```
 
@@ -81,12 +84,12 @@ Dynamically selects the lowest-cost Gemini tier matching query complexity and en
 | --- | --- | --- | --- | --- |
 | `flash-lite` | `gemini-3.1-flash-lite` | `$0.25` | `$1.50` | Focused single-condition lookups & budget fallback |
 | `flash` | `gemini-3.5-flash-lite` | `$0.30` | `$2.50` | Standard multi-step eligibility triage |
-| `pro` | `gemini-3.8-flash` | `$1.50` | `$7.50` | Complex multi-criterion / comorbid / biomarker queries |
+| `pro` | `gemini-3.6-flash` | `$1.50` | `$7.50` | Complex multi-criterion / comorbid / biomarker queries |
 
 - Automatically downgrades tier when a request's `max_cost_usd` cap would be exceeded.
 - Rejects requests with `HTTP 402` if even `flash-lite` violates the configured cap or remaining daily budget.
-- Reserves an estimate for the full 3-agent pipeline, then settles it with the token usage Gemini reports.
-- Caps each live run at 8 model calls and 26 seconds, then falls back to the deterministic summary.
+- Reserves an estimate for the full pipeline, then settles it with the token usage Gemini reports.
+- Caps each live run at 4 model calls and 26 seconds, then falls back to the deterministic summary.
 - The daily ledger is in memory: it resets at 00:00 UTC and on restart.
 - Tracks cumulative savings versus an always-Pro baseline via `GET /api/v1/finops/summary`.
 
@@ -98,10 +101,11 @@ Built on `from mcp.server.mcpserver import MCPServer` (supporting both `stdio` a
 - `load_synthetic_patient(patient_id)`
 
 ### 4. Google ADK 2.x Multi-Agent Pipeline (`app/agents/adk_agents.py`)
-Assembles a 3-agent `SequentialAgent` connected via `McpToolset`:
-1. **`trial_discovery_agent`** — loads synthetic profile and searches recruiting trials via MCP.
-2. **`eligibility_verifier_agent`** — checks age bounds, condition match, biomarkers (e.g., `EGFR`), renal `eGFR` safety exclusions, and `ECOG` status.
-3. **`evidence_synthesizer_agent`** — attaches grounded `PMID` citations and enforces the clinical decision-support disclaimer.
+The orchestrator retrieves trials and PubMed abstracts and computes eligibility verdicts with a rule engine. A two-agent `SequentialAgent` then explains the result:
+1. **`eligibility_verifier_agent`** — explains each rule-based verdict without changing it.
+2. **`evidence_synthesizer_agent`** — writes the final summary, citing a `PMID` only where its abstract supports the statement.
+
+If the answer cites an `NCT` or `PMID` identifier that was not retrieved, it is discarded and the deterministic summary is returned. The agents receive this data in the prompt; the MCP server exposes the same connectors to external MCP clients.
 
 ---
 

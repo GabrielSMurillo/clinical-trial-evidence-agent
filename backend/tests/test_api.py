@@ -44,7 +44,7 @@ def test_triage_clinician_success_and_finops_ledger() -> None:
     assert resp.status_code == 200
     data = resp.json()
     assert data["guardrail"]["allowed"] is True
-    assert any(m["nct_id"] == "NCT06024511" and m["eligibility_verdict"] == "eligible" for m in data["trial_matches"])
+    assert any(m["nct_id"] == "NCT99999003" and m["eligibility_verdict"] == "eligible" for m in data["trial_matches"])
     assert len(data["pubmed_evidence"]) >= 1
     assert "Not medical advice" in data["disclaimer"]
 

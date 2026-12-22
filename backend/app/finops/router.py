@@ -10,18 +10,18 @@ from app.schemas import FinOpsReceipt, FinOpsSummary, ModelTier
 
 # Paid-tier list pricing (USD per 1M input / output tokens, output includes thinking tokens).
 # Source: https://ai.google.dev/gemini-api/docs/pricing (checked 2026-12-21).
-# gemini-3.8-flash uses the price effective 2027-01-01 (promotional price until then is lower).
+# gemini-3.6-flash uses the price effective 2027-01-01 (promotional price until then is lower).
 # gemini-3.1-flash-lite is scheduled to shut down on 2027-05-07.
 MODEL_PRICING: dict[ModelTier, tuple[str, float, float]] = {
     "flash-lite": ("gemini-3.1-flash-lite", 0.25, 1.50),
     "flash": ("gemini-3.5-flash-lite", 0.30, 2.50),
-    "pro": ("gemini-3.8-flash", 1.50, 7.50),
+    "pro": ("gemini-3.6-flash", 1.50, 7.50),
 }
 
 TIER_ORDER: list[ModelTier] = ["pro", "flash", "flash-lite"]
 
-# Three agents, two of which normally spend one extra call on an MCP tool round.
-ESTIMATED_LLM_CALLS = 5
+# Two agents, one call each.
+ESTIMATED_LLM_CALLS = 2
 
 
 def _utc_today() -> date:
@@ -51,8 +51,8 @@ def estimate_cost(tier: ModelTier, input_tokens: int, output_tokens: int) -> flo
 
 def estimate_tokens(text: str, output_target: int = 450) -> tuple[int, int]:
     """Estimate total tokens for the whole pipeline, not for a single model call."""
-    # ~4 chars per token plus fixed system/tool context overhead
-    input_per_call = max(250, int(len(text) / 4) + 900)
+    # ~4 chars per token plus trials, criteria and abstracts
+    input_per_call = max(250, int(len(text) / 4) + 2_500)
     return input_per_call * ESTIMATED_LLM_CALLS, output_target * ESTIMATED_LLM_CALLS
 
 
