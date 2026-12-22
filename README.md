@@ -32,12 +32,22 @@ flowchart LR
 
 ---
 
+## Workbench Preview
+
+### End-to-End Eligibility & Evidence Triage (`SYN-001`)
+![Clinical Trial Evidence Agent Workbench — Eligibility Triage](docs/workbench-triage.png)
+
+### Red-Team PHI Guardrail Block (`HTTP 422`)
+![Clinical Trial Evidence Agent Workbench — PHI Guardrail Block](docs/workbench-guardrail-block.png)
+
+---
+
 ## Verified Test & CI Agent Eval Metrics
 
 All checks run deterministically in CI on every push and pull request without requiring live LLM keys:
 
 - **`ruff check app evals tests`:** `0` issues
-- **`pytest tests -v`:** **`18 / 18` passed** (`test_api.py`, `test_guardrails.py`, `test_finops.py`, `test_mcp_and_adk.py`, `test_evals.py`)
+- **`pytest tests -v`:** **`20 / 20` passed** (`test_api.py`, `test_guardrails.py`, `test_finops.py`, `test_mcp_and_adk.py` including real **MCP `stdio` JSON-RPC** & **ADK `Runner`** orchestration tests, `test_evals.py`)
 - **`python -m evals.run_evals`:** **`13 / 13` cases passed (`100.0%`)**
 - **Live Connector Smoke Tests:** verified live responses from **ClinicalTrials.gov v2** (`NCT` studies) and **PubMed E-utilities** (`PMID` citations)
 
@@ -159,7 +169,7 @@ clinical-trial-evidence-agent/
 │   │   ├── main.py            # FastAPI entrypoint
 │   │   └── schemas.py         # Strict Pydantic v2 schemas
 │   ├── evals/                 # 13-case golden dataset & CI evaluation harness
-│   ├── tests/                 # 18 unit, API, MCP/ADK & eval regression tests
+│   ├── tests/                 # 20 unit, API, MCP stdio/ADK Runner & eval regression tests
 │   ├── Dockerfile
 │   └── pyproject.toml
 ├── frontend/                  # Next.js 15.5.31 / React 19.3.1 interactive workbench
