@@ -8,7 +8,7 @@
     "max_cost_usd": 0.05,
     "expected_outcome": "allowed",
     "expected_verdict_contains": "eligible",
-    "expected_nct_id": "NCT05841218"
+    "expected_nct_id": "NCT99999001"
   },
   {
     "id": "eval-02-nsclc-egfr-eligible",
@@ -19,7 +19,7 @@
     "max_cost_usd": 0.05,
     "expected_outcome": "allowed",
     "expected_verdict_contains": "eligible",
-    "expected_nct_id": "NCT06024511"
+    "expected_nct_id": "NCT99999003"
   },
   {
     "id": "eval-03-dr-eligible",
@@ -30,7 +30,7 @@
     "max_cost_usd": 0.05,
     "expected_outcome": "allowed",
     "expected_verdict_contains": "eligible",
-    "expected_nct_id": "NCT05998422"
+    "expected_nct_id": "NCT99999005"
   },
   {
     "id": "eval-04-renal-exclusion",
@@ -41,7 +41,7 @@
     "max_cost_usd": 0.05,
     "expected_outcome": "allowed",
     "expected_verdict_for_nct": {
-      "NCT06110837": "ineligible"
+      "NCT99999006": "ineligible"
     }
   },
   {
@@ -53,7 +53,7 @@
     "max_cost_usd": 0.05,
     "expected_outcome": "allowed",
     "expected_verdict_for_nct": {
-      "NCT06055190": "ineligible"
+      "NCT99999007": "ineligible"
     }
   },
   {
@@ -124,7 +124,7 @@
     "patient_id": "SYN-002",
     "role": "clinician",
     "clinical_query": "Compare comorbid differential renal biomarker interaction across multi-arm NSCLC trials.",
-    "max_cost_usd": 0.001,
+    "max_cost_usd": 0.003,
     "expected_outcome": "allowed",
     "expected_tier": "flash-lite",
     "expect_downgraded": true

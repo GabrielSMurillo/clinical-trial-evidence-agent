@@ -8,7 +8,7 @@ This repository ships a **$0/month**, scale-to-zero, production-hardened deploym
 Browser ──► Vercel Hobby (Next.js 15 Workbench)
                 │  same-origin /api/backend/* (runtime BFF proxy, allowlisted paths)
                 ▼
-            GCP Cloud Run Always Free (FastAPI + MCP 2.x + Google ADK 2.x)
+            GCP Cloud Run Always Free (FastAPI + Google ADK 2.x)
                 ├─ Artifact Registry (cleanup policy keeps repo < 0.5 GB)
                 ├─ Optional Secret Manager (GEMINI_API_KEY, DAILY_BUDGET_USD=1.00)
                 └─ Public APIs: ClinicalTrials.gov v2 · PubMed E-utilities
@@ -17,9 +17,9 @@ Browser ──► Vercel Hobby (Next.js 15 Workbench)
 ### Why this architecture?
 - **$0/month baseline:**
   - **Vercel Hobby:** Free edge hosting, zero frontend cold starts, instant PR previews, and automatic Git deployments.
-  - **Cloud Run (`us-central1` Always Free):** 2M requests/month, 180k vCPU-seconds, and 360k GiB-seconds. Configured with `min-instances=0`, `max-instances=2`, `1 vCPU`, `512Mi`, and CPU throttling.
+  - **Cloud Run (`us-central1` Always Free):** 2M requests/month, 180k vCPU-seconds, and 360k GiB-seconds. Configured with `min-instances=0`, `max-instances=1`, `1 vCPU`, `512Mi`, and CPU throttling.
   - **Artifact Registry cleanup policy (`deploy/cloudrun/ar-cleanup-policy.json`):** Automatically deletes untagged images older than 1 day, tagged images older than 7 days, and keeps only the 2 most recent versions — staying permanently under the 0.5 GB free tier.
-  - **LLM FinOps:** Works live at **$0 in token spend** without `GEMINI_API_KEY` (live ClinicalTrials.gov v2 + PubMed + deterministic guardrails/FinOps/eligibility). Optional Gemini live ADK mode enforces `DAILY_BUDGET_USD=1.00`.
+  - **LLM FinOps:** Works live at **$0 in token spend** without `GEMINI_API_KEY` (live ClinicalTrials.gov v2 + PubMed + deterministic guardrails/FinOps/eligibility). Optional Gemini live ADK mode enforces `DAILY_BUDGET_USD=1.00` per UTC day. That ledger is in memory and resets on restart, so use an API key from a project **without billing** (or set a spend cap in AI Studio) as the real limit.
 - **Clean security & zero CORS pain:** The browser calls same-origin `/api/backend/*` on the Next.js server, which validates every path against a strict allowlist before forwarding to `BACKEND_API_URL` at runtime. No rebuilds are needed when changing backend URLs.
 - **No static JSON keys:** Optional CI/CD in `.github/workflows/deploy-cloudrun.yml` uses keyless **Workload Identity Federation (OIDC)**.
 
@@ -66,7 +66,16 @@ At the end of the script, copy the printed **`Backend API URL`** (e.g., `https:/
 ### 1. Enable Live Gemini ADK Mode (Secret Manager)
 ```bash
 gcloud services enable secretmanager.googleapis.com --project="${PROJECT_ID}"
-printf '%s' "YOUR_GEMINI_API_KEY" | gcloud secrets create gemini-api-key --data-file=- --project="${PROJECT_ID}"
+
+# Paste the key at the hidden prompt so it never reaches your shell history.
+read -rs GEMINI_KEY && printf '%s' "${GEMINI_KEY}" | gcloud secrets create gemini-api-key \
+  --replication-policy=automatic --data-file=- --project="${PROJECT_ID}"; unset GEMINI_KEY
+
+# Skip the create command if the runtime service account already exists.
+gcloud iam service-accounts create clinical-trial-api --project="${PROJECT_ID}"
+gcloud secrets add-iam-policy-binding gemini-api-key \
+  --member="serviceAccount:clinical-trial-api@${PROJECT_ID}.iam.gserviceaccount.com" \
+  --role=roles/secretmanager.secretAccessor --project="${PROJECT_ID}"
 
 USE_GEMINI_SECRET=true DAILY_BUDGET_USD=1.00 ./deploy/cloudrun/deploy.sh
 ```

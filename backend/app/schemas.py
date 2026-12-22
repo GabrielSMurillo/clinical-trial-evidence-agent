@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 UserRole = Literal["clinician", "research_coordinator", "auditor", "guest"]
 EligibilityVerdict = Literal["eligible", "potential_match", "ineligible"]
 CriterionStatus = Literal["met", "not_met", "unknown"]
-ModelTier = Literal["flash-lite", "flash", "pro"]
+ModelTier = Literal["flash-lite", "flash"]
 
 CLINICAL_DISCLAIMER = (
     "Research and triage decision-support only. Built exclusively on public/synthetic data "
@@ -33,7 +33,7 @@ class SyntheaPatient(BaseModel):
 
 
 class TrialRecord(BaseModel):
-    """Normalized clinical trial record from ClinicalTrials.gov v2 or curated fallback."""
+    """Normalized clinical trial record from ClinicalTrials.gov v2 or a synthetic fixture."""
 
     nct_id: str = Field(pattern=r"^NCT\d{8}$")
     title: str
@@ -46,10 +46,14 @@ class TrialRecord(BaseModel):
     required_biomarkers: list[str] = Field(default_factory=list)
     min_egfr: float | None = None
     max_ecog: int | None = None
+    # Live trials only: protocol line that mentions each marker. A mention may require or exclude it.
+    biomarker_mentions: dict[str, str] = Field(default_factory=dict)
+    # Live trials only: protocol criteria listed in the registry as free text.
+    free_text_criteria_count: int = 0
     inclusion_criteria: list[str] = Field(default_factory=list)
     exclusion_criteria: list[str] = Field(default_factory=list)
     url: str
-    source: Literal["live_api", "curated_public_snapshot"] = "curated_public_snapshot"
+    source: Literal["live_api", "synthetic_fixture"] = "synthetic_fixture"
 
 
 class CriterionAssessment(BaseModel):
@@ -70,7 +74,7 @@ class TrialMatch(BaseModel):
     eligibility_verdict: EligibilityVerdict
     criteria_checks: list[CriterionAssessment]
     url: str
-    source: Literal["live_api", "curated_public_snapshot"]
+    source: Literal["live_api", "synthetic_fixture"]
 
 
 class PubMedCitation(BaseModel):
@@ -82,6 +86,8 @@ class PubMedCitation(BaseModel):
     url: str
     relevance_note: str
     source: Literal["live_api", "curated_public_snapshot"] = "curated_public_snapshot"
+    # Used only to ground the model; not returned by the API.
+    abstract: str = Field(default="", exclude=True, repr=False)
 
 
 class GuardrailDecision(BaseModel):
@@ -103,6 +109,10 @@ class FinOpsReceipt(BaseModel):
     estimated_cost_usd: float = Field(ge=0.0)
     max_cost_usd: float = Field(gt=0.0)
     downgraded_for_budget: bool = False
+    actual_input_tokens: int | None = Field(default=None, ge=0)
+    actual_output_tokens: int | None = Field(default=None, ge=0)
+    actual_cost_usd: float | None = Field(default=None, ge=0.0)
+    # Cost on the most expensive tier. The name is kept so deployed clients keep working.
     baseline_pro_cost_usd: float = Field(ge=0.0)
     savings_pct: float = Field(ge=0.0, le=100.0)
     cumulative_spend_usd: float = Field(ge=0.0)

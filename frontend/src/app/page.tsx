@@ -15,6 +15,7 @@ import {
   UserCheck,
   XCircle,
 } from 'lucide-react';
+import { formatSummary } from '@/lib/formatSummary';
 import type {
   FinOpsSummary,
   GuardrailDecision,
@@ -313,7 +314,7 @@ export default function HomePage() {
                   <span>${finopsSummary.total_cost_usd.toFixed(6)}</span>
                 </div>
                 <div className="flex justify-between text-emerald-400 font-medium">
-                  <span>Savings vs Pro Baseline</span>
+                  <span>Savings vs Always-Flash Baseline</span>
                   <span>{finopsSummary.overall_savings_pct}%</span>
                 </div>
               </div>
@@ -373,7 +374,7 @@ export default function HomePage() {
                     </div>
                     <p className="text-xs text-slate-400">
                       Est. ${report.finops.estimated_cost_usd.toFixed(6)} / cap ${report.finops.max_cost_usd.toFixed(4)} ·{' '}
-                      {report.finops.savings_pct}% saved vs Pro
+                      {report.finops.savings_pct}% saved vs Flash
                       {report.finops.downgraded_for_budget ? ' (downgraded)' : ''}
                     </p>
                   </div>
@@ -382,7 +383,9 @@ export default function HomePage() {
                 {/* Clinical Summary */}
                 <div className="p-5 rounded-xl bg-slate-900 border border-slate-800 space-y-2">
                   <h2 className="font-semibold text-sm text-cyan-300">Grounded Triage Summary</h2>
-                  <p className="text-sm text-slate-200 leading-relaxed">{report.clinical_summary}</p>
+                  <p className="text-sm text-slate-200 leading-relaxed whitespace-pre-line">
+                    {formatSummary(report.clinical_summary)}
+                  </p>
                 </div>
 
                 {/* Trial Matches */}
@@ -477,7 +480,7 @@ export default function HomePage() {
                 <div className="p-5 rounded-xl bg-slate-900 border border-slate-800 space-y-3">
                   <h2 className="font-semibold text-sm flex items-center gap-2">
                     <Activity className="w-4 h-4 text-violet-400" />
-                    Execution Trace (ADK / MCP Pipeline)
+                    Execution Trace (Triage Pipeline)
                   </h2>
                   <div className="space-y-2">
                     {report.trace.map((step, i) => (

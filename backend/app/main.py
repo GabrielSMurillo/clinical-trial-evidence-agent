@@ -96,7 +96,7 @@ async def run_triage(request: TriageRequest) -> TriageReport | JSONResponse:
 
 @app.get("/api/v1/finops/summary", response_model=FinOpsSummary)
 async def get_finops_summary() -> FinOpsSummary:
-    """Return cumulative FinOps telemetry, tier distribution, and cost savings vs Pro baseline."""
+    """Return cumulative FinOps telemetry, tier distribution, and cost savings vs always using the top tier."""
     return orchestrator.finops.summary()
 
 

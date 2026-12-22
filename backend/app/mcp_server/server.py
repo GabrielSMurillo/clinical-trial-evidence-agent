@@ -36,7 +36,7 @@ def search_clinical_trials(
     max_results: int = 5,
     use_live_api: bool = False,
 ) -> list[dict]:
-    """Search ClinicalTrials.gov v2 (or curated public snapshot) for recruiting studies."""
+    """Search ClinicalTrials.gov v2 (or labeled synthetic fixtures) for recruiting studies."""
     results = asyncio.run(
         _trials_client.search_studies(
             condition=condition,
@@ -61,7 +61,7 @@ def search_pubmed_evidence(
     max_results: int = 3,
     use_live_api: bool = False,
 ) -> list[dict]:
-    """Search PubMed E-utilities (or curated public snapshot) for clinical citations."""
+    """Search PubMed E-utilities (or an offline snapshot of real articles) for clinical citations."""
     citations = asyncio.run(
         _pubmed_client.search_evidence(
             query=query,

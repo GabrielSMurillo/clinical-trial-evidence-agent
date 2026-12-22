@@ -1,19 +1,30 @@
-"""LLM FinOps complexity router, per-request cost caps, and cumulative spend ledger."""
+"""LLM FinOps complexity router, per-request cost caps, and daily spend ledger."""
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import UTC, date, datetime
 
 from app.schemas import FinOpsReceipt, FinOpsSummary, ModelTier
 
-# Illustrative list pricing (USD per 1M input / output tokens) for FinOps telemetry
+# Paid-tier list pricing (USD per 1M input / output tokens, output includes thinking tokens).
+# Source: https://ai.google.dev/gemini-api/docs/pricing (checked 2026-12-21).
+# Larger Flash models took 20 s or more per triage in tests, too slow for a 30 s proxy limit.
+# gemini-3.1-flash-lite is scheduled to shut down on 2027-05-07.
 MODEL_PRICING: dict[ModelTier, tuple[str, float, float]] = {
-    "flash-lite": ("gemini-2.5-flash-lite", 0.10, 0.40),
-    "flash": ("gemini-2.5-flash", 0.30, 2.50),
-    "pro": ("gemini-2.5-pro", 1.25, 10.00),
+    "flash-lite": ("gemini-3.1-flash-lite", 0.25, 1.50),
+    "flash": ("gemini-3.5-flash-lite", 0.30, 2.50),
 }
 
-TIER_ORDER: list[ModelTier] = ["pro", "flash", "flash-lite"]
+TIER_ORDER: list[ModelTier] = ["flash", "flash-lite"]
+
+# Two agents, one call each.
+ESTIMATED_LLM_CALLS = 2
+
+
+def _utc_today() -> date:
+    return datetime.now(UTC).date()
 
 
 class BudgetExceededError(RuntimeError):
@@ -29,7 +40,7 @@ class _FinOpsLedger:
 
     def __post_init__(self) -> None:
         if self.by_tier is None:
-            self.by_tier = {"flash-lite": 0, "flash": 0, "pro": 0}
+            self.by_tier = {"flash-lite": 0, "flash": 0}
 
 
 def estimate_cost(tier: ModelTier, input_tokens: int, output_tokens: int) -> float:
@@ -38,24 +49,68 @@ def estimate_cost(tier: ModelTier, input_tokens: int, output_tokens: int) -> flo
 
 
 def estimate_tokens(text: str, output_target: int = 450) -> tuple[int, int]:
-    # ~4 chars per token plus fixed system/tool context overhead
-    input_tokens = max(250, int(len(text) / 4) + 900)
-    return input_tokens, output_target
+    """Estimate total tokens for the whole pipeline, not for a single model call."""
+    # ~4 chars per token plus trials, criteria and abstracts
+    input_per_call = max(250, int(len(text) / 4) + 2_500)
+    return input_per_call * ESTIMATED_LLM_CALLS, output_target * ESTIMATED_LLM_CALLS
 
 
 class FinOpsRouter:
-    """Routes clinical triage workloads across Gemini tiers while enforcing cost caps."""
+    """Routes clinical triage workloads across Gemini tiers while enforcing cost caps.
 
-    def __init__(self, daily_budget_usd: float = 5.00) -> None:
+    The ledger lives in process memory and resets at 00:00 UTC. It also resets when the
+    instance restarts, so it is a guardrail, not a billing limit.
+    """
+
+    def __init__(
+        self,
+        daily_budget_usd: float = 5.00,
+        today: Callable[[], date] = _utc_today,
+    ) -> None:
         self.daily_budget_usd = daily_budget_usd
+        self._today = today
+        self._ledger_day = today()
         self._ledger = _FinOpsLedger()
+
+    def _roll_ledger(self) -> None:
+        current = self._today()
+        if current != self._ledger_day:
+            self._ledger_day = current
+            self._ledger = _FinOpsLedger()
+
+    def settle(
+        self,
+        receipt: FinOpsReceipt,
+        *,
+        input_tokens: int,
+        output_tokens: int,
+        completed: bool,
+    ) -> FinOpsReceipt:
+        """Replace the reserved estimate with the usage reported by Gemini.
+
+        Failed runs may have usage we never saw, so they never settle below the estimate.
+        """
+        actual_cost = estimate_cost(receipt.tier, input_tokens, output_tokens)
+        charged = actual_cost if completed else max(actual_cost, receipt.estimated_cost_usd)
+        self._roll_ledger()
+        self._ledger.total_cost_usd = round(
+            max(0.0, self._ledger.total_cost_usd + charged - receipt.estimated_cost_usd), 6
+        )
+        return receipt.model_copy(
+            update={
+                "actual_input_tokens": input_tokens,
+                "actual_output_tokens": output_tokens,
+                "actual_cost_usd": actual_cost,
+                "cumulative_spend_usd": self._ledger.total_cost_usd,
+            }
+        )
 
     def _choose_ideal_tier(self, query: str, condition_count: int) -> tuple[ModelTier, str]:
         low_q = query.lower()
         complex_signals = ["comorbid", "differential", "renal", "biomarker", "interaction", "compare", "multi-"]
         hits = sum(1 for sig in complex_signals if sig in low_q)
         if hits >= 2 or len(query) > 400 or condition_count >= 3:
-            return "pro", "Complex multi-criterion clinical triage routed to Pro tier."
+            return "flash", "Complex multi-criterion clinical triage routed to Flash tier."
         if hits == 1 or len(query) > 120 or condition_count >= 2:
             return "flash", "Standard multi-step eligibility triage routed to Flash tier."
         return "flash-lite", "Focused single-condition lookup routed to Flash-Lite tier."
@@ -67,8 +122,9 @@ class FinOpsRouter:
         condition_count: int,
         max_cost_usd: float,
     ) -> FinOpsReceipt:
+        self._roll_ledger()
         input_tokens, output_tokens = estimate_tokens(clinical_query)
-        baseline_pro_cost = estimate_cost("pro", input_tokens, output_tokens)
+        baseline_pro_cost = estimate_cost(TIER_ORDER[0], input_tokens, output_tokens)
 
         ideal_tier, reason = self._choose_ideal_tier(clinical_query, condition_count)
         start_idx = TIER_ORDER.index(ideal_tier)
@@ -128,6 +184,7 @@ class FinOpsRouter:
         )
 
     def summary(self) -> FinOpsSummary:
+        self._roll_ledger()
         total_savings = round(
             max(0.0, self._ledger.baseline_pro_cost_usd - self._ledger.total_cost_usd), 6
         )

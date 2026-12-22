@@ -33,7 +33,7 @@ export interface TrialMatch {
   eligibility_verdict: 'eligible' | 'potential_match' | 'ineligible';
   criteria_checks: CriterionAssessment[];
   url: string;
-  source: 'live_api' | 'curated_public_snapshot';
+  source: 'live_api' | 'synthetic_fixture';
 }
 
 export interface PubMedCitation {
@@ -59,7 +59,7 @@ export interface GuardrailDecision {
 
 export interface FinOpsReceipt {
   selected_model: string;
-  tier: 'flash-lite' | 'flash' | 'pro';
+  tier: 'flash-lite' | 'flash';
   routing_reason: string;
   estimated_input_tokens: number;
   estimated_output_tokens: number;

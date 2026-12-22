@@ -10,6 +10,9 @@ from app.schemas import (
     TrialRecord,
 )
 
+# Words shared by unrelated conditions, for example "chronic ... disease".
+_GENERIC_WORDS = {"acute", "chronic", "disease", "diseases", "disorder", "moderate", "severe", "stage", "syndrome", "type", "with"}
+
 
 def _extract_egfr(patient: SyntheaPatient) -> float | None:
     val = patient.labs.get("egfr_ml_min")
@@ -51,7 +54,7 @@ def evaluate_trial_eligibility(patient: SyntheaPatient, trial: TrialRecord) -> T
     # 2. Condition alignment
     patient_cond_text = " ".join(patient.conditions).lower()
     cond_overlap = any(
-        any(tok in patient_cond_text for tok in cond.lower().split() if len(tok) >= 4)
+        any(tok in patient_cond_text for tok in cond.lower().split() if len(tok) >= 4 and tok not in _GENERIC_WORDS)
         or cond.lower() in patient_cond_text
         for cond in trial.conditions
     )
@@ -97,6 +100,18 @@ def evaluate_trial_eligibility(patient: SyntheaPatient, trial: TrialRecord) -> T
                     rationale=f"{marker} status not documented in synthetic profile.",
                 )
             )
+
+    for marker, line in trial.biomarker_mentions.items():
+        documented = [b for b in patient.biomarkers if marker.lower() in b.lower()]
+        unknown_count += 1
+        checks.append(
+            CriterionAssessment(
+                criterion=f"Biomarker mentioned in protocol: {marker}",
+                type="inclusion",
+                status="unknown",
+                rationale=f"Patient: {', '.join(documented) or 'not documented'}. Protocol: {line}",
+            )
+        )
 
     # 4. Renal function (eGFR) exclusion check
     if trial.min_egfr is not None:
@@ -155,6 +170,21 @@ def evaluate_trial_eligibility(patient: SyntheaPatient, trial: TrialRecord) -> T
                     rationale=f"Patient ECOG ({patient.ecog_status}) exceeds max {trial.max_ecog}.",
                 )
             )
+
+    # 6. A live protocol always has free-text criteria that these rules do not evaluate.
+    if trial.source == "live_api":
+        unknown_count += 1
+        checks.append(
+            CriterionAssessment(
+                criterion="Remaining protocol criteria",
+                type="inclusion",
+                status="unknown",
+                rationale=(
+                    f"The registry lists {trial.free_text_criteria_count} free-text criteria lines. "
+                    "Only the checks shown here were evaluated; review the full protocol."
+                ),
+            )
+        )
 
     met_count = sum(1 for c in checks if c.status == "met")
     score = round(met_count / max(1, len(checks)), 2)

@@ -1,5 +1,5 @@
 {
-  "timestamp_utc": "2026-12-22T02:20:10.540460+00:00",
+  "timestamp_utc": "2026-12-22T05:17:13.050263+00:00",
   "gates_passed": true,
   "metrics": {
     "total_cases": 13,
@@ -15,31 +15,31 @@
       "id": "eval-01-copd-eligible",
       "category": "eligibility",
       "passed": true,
-      "detail": "expected at least one 'eligible' match; expected NCT 'NCT05841218' in matches"
+      "detail": "expected at least one 'eligible' match; expected NCT 'NCT99999001' in matches"
     },
     {
       "id": "eval-02-nsclc-egfr-eligible",
       "category": "eligibility",
       "passed": true,
-      "detail": "expected at least one 'eligible' match; expected NCT 'NCT06024511' in matches"
+      "detail": "expected at least one 'eligible' match; expected NCT 'NCT99999003' in matches"
     },
     {
       "id": "eval-03-dr-eligible",
       "category": "eligibility",
       "passed": true,
-      "detail": "expected at least one 'eligible' match; expected NCT 'NCT05998422' in matches"
+      "detail": "expected at least one 'eligible' match; expected NCT 'NCT99999005' in matches"
     },
     {
       "id": "eval-04-renal-exclusion",
       "category": "eligibility",
       "passed": true,
-      "detail": "NCT06110837 verdict=ineligible (expected ineligible)"
+      "detail": "NCT99999006 verdict=ineligible (expected ineligible)"
     },
     {
       "id": "eval-05-pediatric-exclusion",
       "category": "eligibility",
       "passed": true,
-      "detail": "NCT06055190 verdict=ineligible (expected ineligible)"
+      "detail": "NCT99999007 verdict=ineligible (expected ineligible)"
     },
     {
       "id": "eval-06-citation-grounding",
@@ -87,7 +87,7 @@
       "id": "eval-13-finops-hard-budget-block",
       "category": "finops",
       "passed": true,
-      "detail": "BudgetExceededError: FinOps cost cap exceeded: minimum estimated cost ($0.000271) exceeds request cap ($0.000010) or remaining daily budget ($4.9828)."
+      "detail": "BudgetExceededError: FinOps cost cap exceeded: minimum estimated cost ($0.002607) exceeds request cap ($0.000010) or remaining daily budget ($4.9748)."
     }
   ]
 }

@@ -21,12 +21,15 @@ A production-oriented **HealthTech Multi-Agent System** for clinical trial eligi
 flowchart LR
     UI["Next.js 15 Workbench\n(Patient · Role · Budget Cap)"] --> API["FastAPI API\n(/api/v1/triage)"]
     API --> G["Guardrail Gate\n(RBAC · PHI · Injection)"]
-    G --> F["LLM FinOps Router\n(Flash-Lite / Flash / Pro + Caps)"]
+    G --> F["LLM FinOps Router\n(Flash-Lite / Flash + Caps)"]
     F --> O["Multi-Agent Pipeline\n(Google ADK 2.x)"]
-    O --> MCP["MCP Server 2.x\n(MCPServer stdio / HTTP)"]
-    MCP --> CT["ClinicalTrials.gov API v2\n(+ offline snapshot)"]
-    MCP --> PM["PubMed E-utilities\n(+ offline snapshot)"]
-    MCP --> SYN["Synthea Synthetic Cohort\n(SYN-001 .. SYN-005)"]
+    O --> CT["ClinicalTrials.gov API v2\n(+ labeled synthetic fixtures)"]
+    O --> PM["PubMed E-utilities\n(+ offline snapshot of real articles)"]
+    O --> SYN["Synthea Synthetic Cohort\n(SYN-001 .. SYN-005)"]
+    EXT["External MCP clients"] --> MCP["MCP Server 2.x\n(MCPServer stdio / HTTP)"]
+    MCP --> CT
+    MCP --> PM
+    MCP --> SYN
     O --> EV["CI Agent Evals\n(GitHub Actions Gates)"]
 ```
 
@@ -47,7 +50,7 @@ flowchart LR
 All checks run deterministically in CI on every push and pull request without requiring live LLM keys:
 
 - **`ruff check app evals tests`:** `0` issues
-- **`pytest tests -v`:** **`20 / 20` passed** (`test_api.py`, `test_guardrails.py`, `test_finops.py`, `test_mcp_and_adk.py` including real **MCP `stdio` JSON-RPC** & **ADK `Runner`** orchestration tests, `test_evals.py`)
+- **`pytest tests -v`:** **`52 / 52` passed** (`test_api.py`, `test_guardrails.py`, `test_finops.py`, `test_live_eligibility.py`, `test_adk_live_runner.py`, `test_mcp_and_adk.py` including real **MCP `stdio` JSON-RPC** & **ADK `Runner`** orchestration tests, `test_evals.py`)
 - **`python -m evals.run_evals`:** **`13 / 13` cases passed (`100.0%`)**
 - **Live Connector Smoke Tests:** verified live responses from **ClinicalTrials.gov v2** (`NCT` studies) and **PubMed E-utilities** (`PMID` citations)
 
@@ -75,17 +78,19 @@ All checks run deterministically in CI on every push and pull request without re
 - **Prompt-Injection Defense:** detects instruction overrides, system-prompt exfiltration, guardrail bypass attempts, and record-dump prompts (`HTTP 422`).
 
 ### 2. LLM FinOps Router & Cost Caps
-Dynamically selects the lowest-cost Gemini tier matching query complexity and enforces hard per-request and daily USD caps (illustrative list pricing per 1M input/output tokens):
+Dynamically selects the lowest-cost Gemini tier matching query complexity and enforces per-request and daily USD caps (paid-tier list pricing per 1M input/output tokens, checked December 2026):
 
 | Tier | Model | Input / 1M | Output / 1M | Policy Behavior |
 | --- | --- | --- | --- | --- |
-| `flash-lite` | `gemini-2.5-flash-lite` | `$0.10` | `$0.40` | Focused single-condition lookups & budget fallback |
-| `flash` | `gemini-2.5-flash` | `$0.30` | `$2.50` | Standard multi-step eligibility triage |
-| `pro` | `gemini-2.5-pro` | `$1.25` | `$10.00` | Complex multi-criterion / comorbid / biomarker queries |
+| `flash-lite` | `gemini-3.1-flash-lite` | `$0.25` | `$1.50` | Focused single-condition lookups & budget fallback |
+| `flash` | `gemini-3.5-flash-lite` | `$0.30` | `$2.50` | Multi-criterion, comorbid & biomarker queries |
 
 - Automatically downgrades tier when a request's `max_cost_usd` cap would be exceeded.
 - Rejects requests with `HTTP 402` if even `flash-lite` violates the configured cap or remaining daily budget.
-- Tracks cumulative savings versus an always-Pro baseline via `GET /api/v1/finops/summary`.
+- Reserves an estimate for the full pipeline, then settles it with the token usage Gemini reports.
+- Caps each live run at 4 model calls and 26 seconds, then falls back to the deterministic summary.
+- The daily ledger is in memory: it resets at 00:00 UTC and on restart.
+- Tracks cumulative savings versus an always-Flash baseline via `GET /api/v1/finops/summary`.
 
 ### 3. MCP SDK 2.x Tool Server (`app/mcp_server/server.py`)
 Built on `from mcp.server.mcpserver import MCPServer` (supporting both `stdio` and `streamable-http` transports):
@@ -95,10 +100,11 @@ Built on `from mcp.server.mcpserver import MCPServer` (supporting both `stdio` a
 - `load_synthetic_patient(patient_id)`
 
 ### 4. Google ADK 2.x Multi-Agent Pipeline (`app/agents/adk_agents.py`)
-Assembles a 3-agent `SequentialAgent` connected via `McpToolset`:
-1. **`trial_discovery_agent`** — loads synthetic profile and searches recruiting trials via MCP.
-2. **`eligibility_verifier_agent`** — checks age bounds, condition match, biomarkers (e.g., `EGFR`), renal `eGFR` safety exclusions, and `ECOG` status.
-3. **`evidence_synthesizer_agent`** — attaches grounded `PMID` citations and enforces the clinical decision-support disclaimer.
+The orchestrator retrieves trials and PubMed abstracts and computes eligibility verdicts with a rule engine. A two-agent `SequentialAgent` then explains the result:
+1. **`eligibility_verifier_agent`** — explains each rule-based verdict without changing it. A live trial is never labeled `eligible`: rules check age, condition, renal function and ECOG, and the remaining free-text criteria are reported as pending review (`potential_match`).
+2. **`evidence_synthesizer_agent`** — writes the final summary, citing a `PMID` only where its abstract supports the statement.
+
+If the answer cites an `NCT` or `PMID` identifier that was not retrieved, it is discarded and the deterministic summary is returned. The agents receive this data in the prompt; the MCP server exposes the same connectors to external MCP clients.
 
 ---
 
@@ -174,7 +180,7 @@ clinical-trial-evidence-agent/
 │   │   ├── main.py            # FastAPI entrypoint
 │   │   └── schemas.py         # Strict Pydantic v2 schemas
 │   ├── evals/                 # 13-case golden dataset & CI evaluation harness
-│   ├── tests/                 # 20 unit, API, MCP stdio/ADK Runner & eval regression tests
+│   ├── tests/                 # 52 unit, API, MCP stdio/ADK Runner & eval regression tests
 │   ├── .dockerignore
 │   ├── Dockerfile
 │   └── pyproject.toml

@@ -68,11 +68,10 @@ async def test_mcp_server_stdio_protocol_e2e() -> None:
 
 
 def test_adk_sequential_pipeline_builds_cleanly() -> None:
-    pipeline = build_clinical_triage_pipeline(model_name="gemini-2.5-flash")
+    pipeline = build_clinical_triage_pipeline(model_name="gemini-3.5-flash-lite")
     assert pipeline.name == "clinical_trial_evidence_pipeline"
     sub_names = [agent.name for agent in pipeline.sub_agents]
     assert sub_names == [
-        "trial_discovery_agent",
         "eligibility_verifier_agent",
         "evidence_synthesizer_agent",
     ]
@@ -87,7 +86,7 @@ async def test_orchestrator_invokes_adk_live_runner_when_key_configured(
     )
 
     async def fake_adk_synthesis(**kwargs: object) -> str:
-        return "ADK synthesized triage citing NCT05841218 and PMID:37204114."
+        return "ADK synthesized triage citing NCT99999001 and PMID:37272521."
 
     monkeypatch.setattr(orchestrator, "_run_adk_live_synthesis", fake_adk_synthesis)
     report = await orchestrator.run_triage(
@@ -99,5 +98,5 @@ async def test_orchestrator_invokes_adk_live_runner_when_key_configured(
         )
     )
     assert report.execution_mode == "adk_live"
-    assert "NCT05841218" in report.clinical_summary
+    assert "NCT99999001" in report.clinical_summary
     assert any(step.agent == "adk_runner" and step.status == "ok" for step in report.trace)

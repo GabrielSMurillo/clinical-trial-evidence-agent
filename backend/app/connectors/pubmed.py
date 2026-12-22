@@ -1,89 +1,100 @@
-"""NCBI PubMed E-utilities connector with deterministic public citation snapshot."""
+"""NCBI PubMed E-utilities connector with a small offline snapshot of real citations."""
 
 from __future__ import annotations
 
 import re
+from xml.etree import ElementTree
 
 import httpx
 
 from app.schemas import PubMedCitation
 
+# Real articles, metadata checked against PubMed on 2026-12-21.
 CURATED_PUBMED: list[tuple[list[str], PubMedCitation]] = [
     (
         ["copd", "emphysema", "pulmonary", "exacerbation", "eosinophil"],
         PubMedCitation(
-            pmid="37204114",
-            title="Biologic Therapies Targeting Type 2 Inflammation in Eosinophilic COPD",
-            journal="New England Journal of Medicine",
-            pub_date="2023",
+            pmid="37272521",
+            title="Dupilumab for COPD with Type 2 Inflammation Indicated by Eosinophil Counts",
+            journal="The New England Journal of Medicine",
+            pub_date="2023 Jul 20",
             authors=["Bhatt SP", "Rabe KF", "Hanania NA"],
-            url="https://pubmed.ncbi.nlm.nih.gov/37204114/",
-            relevance_note="Supports eosinophil-stratified biologic trial selection in COPD exacerbations.",
+            url="https://pubmed.ncbi.nlm.nih.gov/37272521/",
+            relevance_note="Dupilumab trial in COPD with raised blood eosinophils.",
             source="curated_public_snapshot",
         ),
     ),
     (
         ["copd", "respiratory", "acoustic", "monitoring"],
         PubMedCitation(
-            pmid="38154290",
-            title="GOLD Report Executive Summary: Exacerbation Prevention and Biomarker Stratification",
+            pmid="36856433",
+            title=(
+                "Global Initiative for Chronic Obstructive Lung Disease 2023 Report: GOLD "
+                "Executive Summary"
+            ),
             journal="American Journal of Respiratory and Critical Care Medicine",
-            pub_date="2024",
+            pub_date="2023 Apr 1",
             authors=["Agustí A", "Celli BR", "Criner GJ"],
-            url="https://pubmed.ncbi.nlm.nih.gov/38154290/",
-            relevance_note="Establishes baseline FEV1 and exacerbation history criteria for GOLD III COPD.",
+            url="https://pubmed.ncbi.nlm.nih.gov/36856433/",
+            relevance_note="Executive summary of the GOLD 2023 COPD report.",
             source="curated_public_snapshot",
         ),
     ),
     (
         ["nsclc", "lung cancer", "egfr", "adenocarcinoma"],
         PubMedCitation(
-            pmid="38828945",
-            title="EGFR-Directed Consolidation Therapy After Chemoradiation in Stage III NSCLC",
-            journal="New England Journal of Medicine",
-            pub_date="2024",
+            pmid="38828946",
+            title="Osimertinib after Chemoradiotherapy in Stage III EGFR-Mutated NSCLC",
+            journal="The New England Journal of Medicine",
+            pub_date="2024 Aug 15",
             authors=["Lu S", "Kato T", "Dong X"],
-            url="https://pubmed.ncbi.nlm.nih.gov/38828945/",
-            relevance_note="Validates EGFR mutation testing before enrolling Stage IIIB NSCLC patients.",
+            url="https://pubmed.ncbi.nlm.nih.gov/38828946/",
+            relevance_note="Osimertinib after chemoradiotherapy in stage III EGFR-mutated NSCLC.",
             source="curated_public_snapshot",
         ),
     ),
     (
         ["diabetes", "diabetic retinopathy", "retinopathy", "hba1c", "npdr"],
         PubMedCitation(
-            pmid="36947492",
-            title="Early Screening and Progression Risk Stratification in Moderate Diabetic Retinopathy",
-            journal="Ophthalmology",
-            pub_date="2023",
-            authors=["Sadda SR", "Abràmoff MD", "Lee AY"],
-            url="https://pubmed.ncbi.nlm.nih.gov/36947492/",
-            relevance_note="Contextualizes ETDRS severity grading and HbA1c control for NPDR trials.",
+            pmid="34351414",
+            title=(
+                "Evaluation of Intravitreal Aflibercept for the Treatment of Severe "
+                "Nonproliferative Diabetic Retinopathy: Results From the PANORAMA Randomized Clinical Trial"
+            ),
+            journal="JAMA Ophthalmology",
+            pub_date="2021 Sep 1",
+            authors=["Brown DM", "Wykoff CC", "Boyer D"],
+            url="https://pubmed.ncbi.nlm.nih.gov/34351414/",
+            relevance_note="Aflibercept trial in severe nonproliferative diabetic retinopathy.",
             source="curated_public_snapshot",
         ),
     ),
     (
-        ["heart failure", "hfref", "lvef", "kidney", "ckd", "egfr"],
+        ["heart failure", "hfref", "lvef", "kidney", "ckd"],
         PubMedCitation(
-            pmid="35993236",
-            title="SGLT2 Inhibition and Renal Safety Thresholds in Heart Failure With Reduced Ejection Fraction",
-            journal="The Lancet",
-            pub_date="2022",
-            authors=["Solomon SD", "McMurray JJV", "Claggett B"],
-            url="https://pubmed.ncbi.nlm.nih.gov/35993236/",
-            relevance_note="Highlights eGFR safety boundaries commonly enforced in HFrEF trial exclusions.",
+            pmid="33040613",
+            title=(
+                "Efficacy of Dapagliflozin on Renal Function and Outcomes in Patients With "
+                "Heart Failure With Reduced Ejection Fraction: Results of DAPA-HF"
+            ),
+            journal="Circulation",
+            pub_date="2021 Jan 26",
+            authors=["Jhund PS", "Solomon SD", "Docherty KF"],
+            url="https://pubmed.ncbi.nlm.nih.gov/33040613/",
+            relevance_note="Renal function and outcomes with dapagliflozin in HFrEF.",
             source="curated_public_snapshot",
         ),
     ),
     (
         ["asthma", "pediatric", "rhinitis", "feno"],
         PubMedCitation(
-            pmid="37733891",
-            title="Age-Stratified Biologic Eligibility and Safety Considerations in Persistent Asthma",
-            journal="Journal of Allergy and Clinical Immunology",
-            pub_date="2023",
-            authors=["Jackson DJ", "Bacharier LB", "Phipatanakul W"],
-            url="https://pubmed.ncbi.nlm.nih.gov/37733891/",
-            relevance_note="Explains why adult-only (>=18) trials require pediatric cohort separation.",
+            pmid="34879449",
+            title="Dupilumab in Children with Uncontrolled Moderate-to-Severe Asthma",
+            journal="The New England Journal of Medicine",
+            pub_date="2021 Dec 9",
+            authors=["Bacharier LB", "Maspero JF", "Katelaris CH"],
+            url="https://pubmed.ncbi.nlm.nih.gov/34879449/",
+            relevance_note="Dupilumab trial in children with moderate-to-severe asthma.",
             source="curated_public_snapshot",
         ),
     ),
@@ -95,6 +106,7 @@ class PubMedClient:
 
     SEARCH_URL = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi"
     SUMMARY_URL = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esummary.fcgi"
+    FETCH_URL = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi"
 
     def __init__(self, timeout_seconds: float = 8.0) -> None:
         self.timeout_seconds = timeout_seconds
@@ -104,12 +116,15 @@ class PubMedClient:
         query: str,
         max_results: int = 3,
         use_live_api: bool = False,
+        broader_query: str | None = None,
     ) -> list[PubMedCitation]:
+        """Search PubMed, retrying with `broader_query` when the specific query finds nothing."""
         if use_live_api:
             try:
-                live = await self._fetch_live(query=query, max_results=max_results)
-                if live:
-                    return live
+                for candidate in filter(None, (query, broader_query)):
+                    live = await self._fetch_live(query=candidate, max_results=max_results)
+                    if live:
+                        return live
             except Exception:
                 pass
         return self._search_curated(query=query, max_results=max_results)
@@ -118,7 +133,13 @@ class PubMedClient:
         async with httpx.AsyncClient(timeout=self.timeout_seconds) as client:
             search_resp = await client.get(
                 self.SEARCH_URL,
-                params={"db": "pubmed", "term": query, "retmax": max_results, "retmode": "json"},
+                params={
+                    "db": "pubmed",
+                    "term": query,
+                    "retmax": max_results,
+                    "sort": "relevance",
+                    "retmode": "json",
+                },
             )
             search_resp.raise_for_status()
             id_list: list[str] = search_resp.json().get("esearchresult", {}).get("idlist", [])
@@ -130,6 +151,7 @@ class PubMedClient:
             )
             sum_resp.raise_for_status()
             result_map = sum_resp.json().get("result", {})
+            abstracts = await self._fetch_abstracts(client, id_list)
 
         citations: list[PubMedCitation] = []
         for pmid in id_list:
@@ -150,9 +172,27 @@ class PubMedClient:
                     url=f"https://pubmed.ncbi.nlm.nih.gov/{pmid}/",
                     relevance_note=f"Retrieved live from PubMed E-utilities for query: {query[:80]}",
                     source="live_api",
+                    abstract=abstracts.get(pmid, ""),
                 )
             )
         return citations[:max_results]
+
+    async def _fetch_abstracts(self, client: httpx.AsyncClient, pmids: list[str]) -> dict[str, str]:
+        """Return abstracts by PMID. Citations stay usable without them, so errors are not fatal."""
+        try:
+            resp = await client.get(
+                self.FETCH_URL, params={"db": "pubmed", "id": ",".join(pmids), "retmode": "xml"}
+            )
+            resp.raise_for_status()
+            root = ElementTree.fromstring(resp.content)
+        except (httpx.HTTPError, ElementTree.ParseError):
+            return {}
+        abstracts: dict[str, str] = {}
+        for article in root.iter("PubmedArticle"):
+            pmid = article.findtext("MedlineCitation/PMID", default="")
+            sections = article.findall("MedlineCitation/Article/Abstract/AbstractText")
+            abstracts[pmid] = " ".join(" ".join("".join(s.itertext()).split()) for s in sections)
+        return abstracts
 
     def _search_curated(self, query: str, max_results: int) -> list[PubMedCitation]:
         low_q = query.lower()
