@@ -1,0 +1,158 @@
+[
+  {
+    "patient_id": "SYN-001",
+    "display_name": "Synthetic Patient A — Severe COPD (GOLD III)",
+    "synthetic": true,
+    "source": "Synthea-compatible synthetic cohort",
+    "age": 64,
+    "sex": "M",
+    "conditions": [
+      "Chronic Obstructive Pulmonary Disease (COPD)",
+      "GOLD Stage III Emphysema",
+      "Essential Hypertension"
+    ],
+    "medications": [
+      "Tiotropium bromide",
+      "Fluticasone/salmeterol inhaler",
+      "Lisinopril"
+    ],
+    "biomarkers": [
+      "FEV1 42% predicted",
+      "Blood eosinophils 340 cells/uL",
+      "Former smoker (32 pack-years)"
+    ],
+    "labs": {
+      "egfr_ml_min": 68,
+      "fev1_pct": 42,
+      "eosinophils_cells_ul": 340,
+      "hba1c_pct": 5.8
+    },
+    "ecog_status": 1,
+    "exclusions_notes": [
+      "2 moderate exacerbations in the past 12 months",
+      "No active malignancy"
+    ]
+  },
+  {
+    "patient_id": "SYN-002",
+    "display_name": "Synthetic Patient B — EGFR+ Stage IIIB NSCLC",
+    "synthetic": true,
+    "source": "Synthea-compatible synthetic cohort",
+    "age": 58,
+    "sex": "F",
+    "conditions": [
+      "Non-Small Cell Lung Cancer (NSCLC)",
+      "Stage IIIB Adenocarcinoma"
+    ],
+    "medications": [
+      "Ondansetron PRN",
+      "Dexamethasone taper"
+    ],
+    "biomarkers": [
+      "EGFR exon 19 deletion positive",
+      "PD-L1 TPS 25%",
+      "ALK negative"
+    ],
+    "labs": {
+      "egfr_ml_min": 82,
+      "ast_u_l": 24,
+      "alt_u_l": 21,
+      "anc_10e9_l": 4.2
+    },
+    "ecog_status": 1,
+    "exclusions_notes": [
+      "No prior TKI therapy",
+      "No active CNS metastases on baseline MRI"
+    ]
+  },
+  {
+    "patient_id": "SYN-003",
+    "display_name": "Synthetic Patient C — T2D with Diabetic Retinopathy",
+    "synthetic": true,
+    "source": "Synthea-compatible synthetic cohort",
+    "age": 52,
+    "sex": "M",
+    "conditions": [
+      "Type 2 Diabetes Mellitus",
+      "Moderate Non-Proliferative Diabetic Retinopathy"
+    ],
+    "medications": [
+      "Metformin 1000mg BID",
+      "Empagliflozin 10mg",
+      "Atorvastatin 40mg"
+    ],
+    "biomarkers": [
+      "HbA1c 8.4%",
+      "ETDRS DRSS level 47"
+    ],
+    "labs": {
+      "egfr_ml_min": 74,
+      "hba1c_pct": 8.4,
+      "bmi": 29.3
+    },
+    "ecog_status": 0,
+    "exclusions_notes": [
+      "No prior intravitreal anti-VEGF injection",
+      "No proliferative retinopathy"
+    ]
+  },
+  {
+    "patient_id": "SYN-004",
+    "display_name": "Synthetic Patient D — HFrEF with Severe CKD (Renal Exclusion Case)",
+    "synthetic": true,
+    "source": "Synthea-compatible synthetic cohort",
+    "age": 71,
+    "sex": "F",
+    "conditions": [
+      "Heart Failure with Reduced Ejection Fraction (HFrEF)",
+      "Chronic Kidney Disease Stage 4"
+    ],
+    "medications": [
+      "Carvedilol 12.5mg BID",
+      "Furosemide 40mg daily"
+    ],
+    "biomarkers": [
+      "LVEF 32%",
+      "NYHA Class III",
+      "NT-proBNP 2450 pg/mL"
+    ],
+    "labs": {
+      "egfr_ml_min": 24,
+      "potassium_mmol_l": 4.9,
+      "lvef_pct": 32
+    },
+    "ecog_status": 2,
+    "exclusions_notes": [
+      "Severe renal impairment (eGFR 24 mL/min/1.73m2)"
+    ]
+  },
+  {
+    "patient_id": "SYN-005",
+    "display_name": "Synthetic Patient E — Pediatric Asthma (Age Exclusion Case)",
+    "synthetic": true,
+    "source": "Synthea-compatible synthetic cohort",
+    "age": 14,
+    "sex": "M",
+    "conditions": [
+      "Moderate Persistent Asthma",
+      "Allergic Rhinitis"
+    ],
+    "medications": [
+      "Budesonide/formoterol inhaler",
+      "Albuterol rescue inhaler"
+    ],
+    "biomarkers": [
+      "FeNO 46 ppb",
+      "Blood eosinophils 410 cells/uL"
+    ],
+    "labs": {
+      "egfr_ml_min": 105,
+      "fev1_pct": 76,
+      "eosinophils_cells_ul": 410
+    },
+    "ecog_status": 0,
+    "exclusions_notes": [
+      "Minor patient (age 14); excluded from adult-only (>=18) trials"
+    ]
+  }
+]

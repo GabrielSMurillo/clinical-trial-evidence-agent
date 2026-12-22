@@ -1,0 +1,3 @@
+{
+  "install": "if command -v uv >/dev/null 2>&1; then [ -x backend/.venv/bin/python ] || uv venv --python 3.12 backend/.venv; uv pip install --python backend/.venv/bin/python fastapi 'uvicorn[standard]' pydantic pydantic-settings httpx google-adk mcp pytest pytest-asyncio ruff; else [ -x backend/.venv/bin/python ] || python3 -m venv backend/.venv; backend/.venv/bin/pip install --upgrade pip && backend/.venv/bin/pip install -e './backend[dev]'; fi && (cd frontend && npm ci --no-audit --no-fund)"
+}
