@@ -9,14 +9,35 @@ DEPLOY_FRONTEND="${DEPLOY_FRONTEND:-false}"
 USE_GEMINI_SECRET="${USE_GEMINI_SECRET:-false}"
 DAILY_BUDGET_USD="${DAILY_BUDGET_USD:-1.00}"
 RUNTIME_SA_NAME="${RUNTIME_SA_NAME:-clinical-trial-api}"
+BUILD_SA_NAME="${BUILD_SA_NAME:-clinical-trial-build}"
+
+# Outside CI, never deploy with whichever gcloud account happens to be active: prefer the
+# "personal" configuration when it exists, and require its project to match PROJECT_ID.
+if [[ "${CI:-false}" != "true" ]]; then
+  if [[ -z "${CLOUDSDK_ACTIVE_CONFIG_NAME:-}" ]] &&
+    gcloud config configurations describe personal >/dev/null 2>&1; then
+    export CLOUDSDK_ACTIVE_CONFIG_NAME=personal
+  fi
+  ACTIVE_PROJECT="$(gcloud config get-value project 2>/dev/null || true)"
+  if [[ "${ACTIVE_PROJECT}" != "${PROJECT_ID}" ]]; then
+    echo "ERROR: active gcloud project is '${ACTIVE_PROJECT:-unset}', not '${PROJECT_ID}'." >&2
+    echo "Set CLOUDSDK_ACTIVE_CONFIG_NAME to the configuration that owns '${PROJECT_ID}'." >&2
+    echo "Change the active project only if that account is the right one." >&2
+    exit 1
+  fi
+  echo "==> Deploying as $(gcloud config get-value account 2>/dev/null) to ${PROJECT_ID}"
+fi
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
 CLEANUP_POLICY_PATH="${SCRIPT_DIR}/ar-cleanup-policy.json"
+BUILD_CONFIG_PATH="${SCRIPT_DIR}/cloudbuild.yaml"
 
 BACKEND_SERVICE="clinical-trial-evidence-api"
 FRONTEND_SERVICE="clinical-trial-evidence-web"
 RUNTIME_SA="${RUNTIME_SA_NAME}@${PROJECT_ID}.iam.gserviceaccount.com"
+BUILD_SA="${BUILD_SA_NAME}@${PROJECT_ID}.iam.gserviceaccount.com"
+BUILD_SOURCE_BUCKET="gs://${PROJECT_ID}_cloudbuild" # the default bucket of "gcloud builds submit"
 BACKEND_IMAGE="${REGION}-docker.pkg.dev/${PROJECT_ID}/${AR_REPO}/backend:${TAG}"
 FRONTEND_IMAGE="${REGION}-docker.pkg.dev/${PROJECT_ID}/${AR_REPO}/frontend:${TAG}"
 
@@ -58,10 +79,62 @@ if ! gcloud iam service-accounts describe "${RUNTIME_SA}" \
     --project="${PROJECT_ID}"
 fi
 
+# A service account can take a few seconds to become visible to IAM after it is created.
+retry() {
+  local attempt
+  for attempt in 1 2 3 4 5; do
+    "$@" && return 0
+    if (( attempt < 5 )); then sleep 10; fi
+  done
+  return 1
+}
+
+grant_build_roles() {
+  local member="serviceAccount:${BUILD_SA}"
+
+  if ! gcloud storage buckets describe "${BUILD_SOURCE_BUCKET}" \
+    --project="${PROJECT_ID}" >/dev/null 2>&1; then
+    gcloud storage buckets create "${BUILD_SOURCE_BUCKET}" --location=US --project="${PROJECT_ID}"
+  fi
+
+  # Read the uploaded source, push to this one repository, write build logs. Nothing else.
+  retry gcloud storage buckets add-iam-policy-binding "${BUILD_SOURCE_BUCKET}" \
+    --member="${member}" --role=roles/storage.objectViewer \
+    --project="${PROJECT_ID}" >/dev/null
+  retry gcloud artifacts repositories add-iam-policy-binding "${AR_REPO}" \
+    --location="${REGION}" \
+    --member="${member}" --role=roles/artifactregistry.writer \
+    --project="${PROJECT_ID}" >/dev/null
+  retry gcloud projects add-iam-policy-binding "${PROJECT_ID}" \
+    --member="${member}" --role=roles/logging.logWriter \
+    --condition=None >/dev/null
+}
+
+echo "==> Ensuring build service account '${BUILD_SA}' exists (least privilege)..."
+if ! gcloud iam service-accounts describe "${BUILD_SA}" \
+  --project="${PROJECT_ID}" >/dev/null 2>&1; then
+  gcloud iam service-accounts create "${BUILD_SA_NAME}" \
+    --display-name="clinical-trial-evidence-agent Cloud Build" \
+    --project="${PROJECT_ID}"
+  grant_build_roles
+  echo "==> Waiting 90s for the new IAM grants to take effect..."
+  sleep 90
+elif [[ "${CI:-false}" != "true" ]]; then
+  # The CI identity does not need permission to change IAM once the account exists.
+  grant_build_roles
+fi
+
+build_image() {
+  local source_dir="$1" image="$2"
+  gcloud builds submit "${source_dir}" \
+    --config="${BUILD_CONFIG_PATH}" \
+    --substitutions="_IMAGE=${image}" \
+    --service-account="projects/${PROJECT_ID}/serviceAccounts/${BUILD_SA}" \
+    --project="${PROJECT_ID}"
+}
+
 echo "==> Building backend image: ${BACKEND_IMAGE}..."
-gcloud builds submit "${REPO_ROOT}/backend" \
-  --tag "${BACKEND_IMAGE}" \
-  --project="${PROJECT_ID}"
+build_image "${REPO_ROOT}/backend" "${BACKEND_IMAGE}"
 
 DEPLOY_ARGS=(
   "${BACKEND_SERVICE}"
@@ -101,9 +174,7 @@ echo ""
 FRONTEND_URL=""
 if [[ "${DEPLOY_FRONTEND}" == "true" ]]; then
   echo "==> Building frontend image: ${FRONTEND_IMAGE}..."
-  gcloud builds submit "${REPO_ROOT}/frontend" \
-    --tag "${FRONTEND_IMAGE}" \
-    --project="${PROJECT_ID}"
+  build_image "${REPO_ROOT}/frontend" "${FRONTEND_IMAGE}"
 
   echo "==> Deploying Cloud Run service '${FRONTEND_SERVICE}'..."
   gcloud run deploy "${FRONTEND_SERVICE}" \

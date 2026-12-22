@@ -1,0 +1,9 @@
+# Used by deploy.sh. Builds that run as a user-managed service account must choose where logs go;
+# Cloud Logging needs only roles/logging.logWriter, while a logs bucket would need roles/storage.admin.
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args: ["build", "-t", "${_IMAGE}", "."]
+images:
+  - "${_IMAGE}"
+options:
+  logging: CLOUD_LOGGING_ONLY

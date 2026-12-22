@@ -45,6 +45,17 @@ cd clinical-trial-evidence-agent
 ./deploy/cloudrun/deploy.sh
 ```
 
+Outside CI, the script uses the gcloud configuration named `personal` if you have one, and stops before changing anything if the active project is not `PROJECT_ID`.
+
+The script creates one service account per job, so nothing runs as the default compute service account:
+
+| Account | Used by | Roles |
+|---|---|---|
+| `clinical-trial-api` | Cloud Run service | None on the project; read access to the `gemini-api-key` secret only if you enable Gemini |
+| `clinical-trial-build` | Cloud Build | `roles/storage.objectViewer` on the `<PROJECT_ID>_cloudbuild` source bucket, `roles/artifactregistry.writer` on the image repository, `roles/logging.logWriter` on the project |
+
+Build logs go to Cloud Logging only. To read them, open the build link the script prints, or run `gcloud beta builds log <BUILD_ID>`.
+
 At the end of the script, copy the printed **`Backend API URL`** (e.g., `https://clinical-trial-evidence-api-xxxxx-uc.a.run.app`).
 
 ---
@@ -91,5 +102,7 @@ Configure Workload Identity Federation in GCP and add these **GitHub Repository 
 - `GCP_REGION` (optional, defaults to `us-central1`)
 - `GCP_WORKLOAD_IDENTITY_PROVIDER`
 - `GCP_SERVICE_ACCOUNT`
+
+The deployer service account (`GCP_SERVICE_ACCOUNT`) needs `roles/iam.serviceAccountUser` on both `clinical-trial-api` and `clinical-trial-build`. Run `deploy.sh` once as a project owner first: it creates the accounts and grants their roles. CI then uses them without needing permission to change IAM.
 
 Then trigger **Actions → Deploy Cloud Run (OIDC) → Run workflow** manually without storing any service-account JSON keys.
