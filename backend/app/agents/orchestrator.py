@@ -187,11 +187,51 @@ class ClinicalTriageOrchestrator:
             )
         )
 
-        # 7. Synthesis (deterministic grounded summary; ADK live runner activates when GEMINI_API_KEY is set)
+        # 7. Synthesis (Google ADK Runner when GEMINI_API_KEY is set; deterministic fallback otherwise)
         execution_mode = "deterministic"
         summary = self._synthesize_summary(patient, matches, citations, request.clinical_query)
         if self.settings.can_run_live_adk:
-            summary = f"[ADK-ready:{receipt.selected_model}] {summary}"
+            t6 = time.perf_counter()
+            try:
+                adk_text = await self._run_adk_live_synthesis(
+                    model_name=receipt.selected_model,
+                    patient=patient,
+                    matches=matches,
+                    citations=citations,
+                    clinical_query=request.clinical_query,
+                )
+                if adk_text:
+                    summary = adk_text
+                    execution_mode = "adk_live"
+                    trace.append(
+                        TraceStep(
+                            agent="adk_runner",
+                            tool=f"google-adk:{receipt.selected_model}",
+                            status="ok",
+                            latency_ms=round((time.perf_counter() - t6) * 1000, 2),
+                            summary=f"Synthesized grounded response via Google ADK Runner ({receipt.selected_model}).",
+                        )
+                    )
+                else:
+                    trace.append(
+                        TraceStep(
+                            agent="adk_runner",
+                            tool=f"google-adk:{receipt.selected_model}",
+                            status="fallback",
+                            latency_ms=round((time.perf_counter() - t6) * 1000, 2),
+                            summary="ADK Runner returned empty output; used deterministic grounded summary.",
+                        )
+                    )
+            except Exception as exc:
+                trace.append(
+                    TraceStep(
+                        agent="adk_runner",
+                        tool=f"google-adk:{receipt.selected_model}",
+                        status="fallback",
+                        latency_ms=round((time.perf_counter() - t6) * 1000, 2),
+                        summary=f"ADK Runner fallback ({type(exc).__name__}); used deterministic summary.",
+                    )
+                )
 
         return TriageReport(
             request_id=request_id,
@@ -205,6 +245,70 @@ class ClinicalTriageOrchestrator:
             trace=trace,
             disclaimer=CLINICAL_DISCLAIMER,
         )
+
+    async def _run_adk_live_synthesis(
+        self,
+        *,
+        model_name: str,
+        patient: SyntheaPatient,
+        matches: list[TrialMatch],
+        citations: list[PubMedCitation],
+        clinical_query: str,
+    ) -> str:
+        """Execute the 3-agent Google ADK SequentialAgent through Runner + InMemorySessionService."""
+        from google.adk.runners import Runner
+        from google.adk.sessions import InMemorySessionService
+        from google.genai import types
+
+        from app.agents.adk_agents import build_clinical_triage_pipeline
+
+        app_name = "clinical-trial-evidence-agent"
+        session_id = f"sess-{uuid.uuid4().hex[:8]}"
+        session_service = InMemorySessionService()
+        await session_service.create_session(
+            app_name=app_name,
+            user_id=patient.patient_id,
+            session_id=session_id,
+        )
+
+        pipeline = build_clinical_triage_pipeline(model_name=model_name)
+        runner = Runner(
+            app_name=app_name,
+            agent=pipeline,
+            session_service=session_service,
+            auto_create_session=True,
+        )
+
+        trial_brief = [
+            f"{m.nct_id} ({m.eligibility_verdict}, score={m.eligibility_score}): {m.title}"
+            for m in matches
+        ]
+        pubmed_brief = [f"PMID:{c.pmid} - {c.title} ({c.journal}, {c.pub_date})" for c in citations]
+        prompt = (
+            f"Query: {clinical_query}\n"
+            f"Synthetic Patient: {patient.patient_id} ({patient.age}{patient.sex}), "
+            f"conditions={patient.conditions}, biomarkers={patient.biomarkers}, labs={patient.labs}\n"
+            f"Evaluated Trials: {trial_brief}\n"
+            f"Grounded Citations: {pubmed_brief}\n"
+            "Produce a concise, citation-grounded triage summary citing only the provided NCT and PMID IDs."
+        )
+
+        collected_chunks: list[str] = []
+        async for event in runner.run_async(
+            user_id=patient.patient_id,
+            session_id=session_id,
+            new_message=types.Content(role="user", parts=[types.Part(text=prompt)]),
+        ):
+            content = getattr(event, "content", None)
+            parts = getattr(content, "parts", None) if content else None
+            if not parts:
+                continue
+            for part in parts:
+                text = getattr(part, "text", None)
+                if text:
+                    collected_chunks.append(text.strip())
+
+        return " ".join(chunk for chunk in collected_chunks if chunk).strip()
 
     @staticmethod
     def _synthesize_summary(
