@@ -70,7 +70,7 @@ CURATED_PUBMED: list[tuple[list[str], PubMedCitation]] = [
         ),
     ),
     (
-        ["heart failure", "hfref", "lvef", "kidney", "ckd", "egfr"],
+        ["heart failure", "hfref", "lvef", "kidney", "ckd"],
         PubMedCitation(
             pmid="33040613",
             title=(
@@ -116,12 +116,15 @@ class PubMedClient:
         query: str,
         max_results: int = 3,
         use_live_api: bool = False,
+        broader_query: str | None = None,
     ) -> list[PubMedCitation]:
+        """Search PubMed, retrying with `broader_query` when the specific query finds nothing."""
         if use_live_api:
             try:
-                live = await self._fetch_live(query=query, max_results=max_results)
-                if live:
-                    return live
+                for candidate in filter(None, (query, broader_query)):
+                    live = await self._fetch_live(query=candidate, max_results=max_results)
+                    if live:
+                        return live
             except Exception:
                 pass
         return self._search_curated(query=query, max_results=max_results)

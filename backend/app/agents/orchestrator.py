@@ -67,6 +67,9 @@ def find_unknown_ids(text: str, matches: list[TrialMatch], citations: list[PubMe
     return cited - known
 
 
+_TRIAL_ORIGIN = {"live_api": "real ClinicalTrials.gov study", "synthetic_fixture": "SYNTHETIC DEMO trial"}
+
+
 def _build_grounding_prompt(
     patient: SyntheaPatient,
     matches: list[TrialMatch],
@@ -74,7 +77,7 @@ def _build_grounding_prompt(
     clinical_query: str,
 ) -> str:
     trials = "\n".join(
-        f"- {m.nct_id} | verdict={m.eligibility_verdict} | {m.title}\n"
+        f"- {m.nct_id} | {_TRIAL_ORIGIN[m.source]} | verdict={m.eligibility_verdict} | {m.title}\n"
         + "\n".join(f"  - [{c.status}] {c.criterion[:180]}: {c.rationale[:180]}" for c in m.criteria_checks[:6])
         for m in matches
     )
@@ -230,6 +233,7 @@ class ClinicalTriageOrchestrator:
         evidence_query = f"{primary_condition} {' '.join(patient.biomarkers[:1])}".strip()
         citations: list[PubMedCitation] = await self.pubmed_client.search_evidence(
             query=evidence_query,
+            broader_query=primary_condition,
             max_results=3,
             use_live_api=use_live,
         )

@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 UserRole = Literal["clinician", "research_coordinator", "auditor", "guest"]
 EligibilityVerdict = Literal["eligible", "potential_match", "ineligible"]
 CriterionStatus = Literal["met", "not_met", "unknown"]
-ModelTier = Literal["flash-lite", "flash", "pro"]
+ModelTier = Literal["flash-lite", "flash"]
 
 CLINICAL_DISCLAIMER = (
     "Research and triage decision-support only. Built exclusively on public/synthetic data "
@@ -108,6 +108,7 @@ class FinOpsReceipt(BaseModel):
     actual_input_tokens: int | None = Field(default=None, ge=0)
     actual_output_tokens: int | None = Field(default=None, ge=0)
     actual_cost_usd: float | None = Field(default=None, ge=0.0)
+    # Cost on the most expensive tier. The name is kept so deployed clients keep working.
     baseline_pro_cost_usd: float = Field(ge=0.0)
     savings_pct: float = Field(ge=0.0, le=100.0)
     cumulative_spend_usd: float = Field(ge=0.0)

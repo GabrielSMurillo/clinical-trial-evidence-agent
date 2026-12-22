@@ -313,7 +313,7 @@ export default function HomePage() {
                   <span>${finopsSummary.total_cost_usd.toFixed(6)}</span>
                 </div>
                 <div className="flex justify-between text-emerald-400 font-medium">
-                  <span>Savings vs Pro Baseline</span>
+                  <span>Savings vs Always-Flash Baseline</span>
                   <span>{finopsSummary.overall_savings_pct}%</span>
                 </div>
               </div>
@@ -373,7 +373,7 @@ export default function HomePage() {
                     </div>
                     <p className="text-xs text-slate-400">
                       Est. ${report.finops.estimated_cost_usd.toFixed(6)} / cap ${report.finops.max_cost_usd.toFixed(4)} ·{' '}
-                      {report.finops.savings_pct}% saved vs Pro
+                      {report.finops.savings_pct}% saved vs Flash
                       {report.finops.downgraded_for_budget ? ' (downgraded)' : ''}
                     </p>
                   </div>

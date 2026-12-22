@@ -291,7 +291,8 @@ class ClinicalTrialsClient:
 
         req_bio: list[str] = []
         for marker in ("EGFR", "ALK", "PD-L1", "HER2", "BRAF"):
-            if marker.lower() in elig_text.lower() or marker.lower() in ident.get("briefTitle", "").lower():
+            # Case-sensitive whole words: "eGFR" is kidney function, and "alk" also occurs in "walk".
+            if re.search(rf"\b{re.escape(marker)}\b", f"{ident.get('briefTitle', '')}\n{elig_text}"):
                 req_bio.append(marker)
 
         return TrialRecord(

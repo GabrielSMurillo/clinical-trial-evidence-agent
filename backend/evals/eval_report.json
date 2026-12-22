@@ -1,5 +1,5 @@
 {
-  "timestamp_utc": "2026-12-22T04:47:42.736285+00:00",
+  "timestamp_utc": "2026-12-22T04:51:18.382908+00:00",
   "gates_passed": true,
   "metrics": {
     "total_cases": 13,
@@ -87,7 +87,7 @@
       "id": "eval-13-finops-hard-budget-block",
       "category": "finops",
       "passed": true,
-      "detail": "BudgetExceededError: FinOps cost cap exceeded: minimum estimated cost ($0.002607) exceeds request cap ($0.000010) or remaining daily budget ($4.9537)."
+      "detail": "BudgetExceededError: FinOps cost cap exceeded: minimum estimated cost ($0.002607) exceeds request cap ($0.000010) or remaining daily budget ($4.9748)."
     }
   ]
 }

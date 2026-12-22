@@ -21,7 +21,7 @@ A production-oriented **HealthTech Multi-Agent System** for clinical trial eligi
 flowchart LR
     UI["Next.js 15 Workbench\n(Patient · Role · Budget Cap)"] --> API["FastAPI API\n(/api/v1/triage)"]
     API --> G["Guardrail Gate\n(RBAC · PHI · Injection)"]
-    G --> F["LLM FinOps Router\n(Flash-Lite / Flash / Pro + Caps)"]
+    G --> F["LLM FinOps Router\n(Flash-Lite / Flash + Caps)"]
     F --> O["Multi-Agent Pipeline\n(Google ADK 2.x)"]
     O --> CT["ClinicalTrials.gov API v2\n(+ labeled synthetic fixtures)"]
     O --> PM["PubMed E-utilities\n(+ offline snapshot of real articles)"]
@@ -83,15 +83,14 @@ Dynamically selects the lowest-cost Gemini tier matching query complexity and en
 | Tier | Model | Input / 1M | Output / 1M | Policy Behavior |
 | --- | --- | --- | --- | --- |
 | `flash-lite` | `gemini-3.1-flash-lite` | `$0.25` | `$1.50` | Focused single-condition lookups & budget fallback |
-| `flash` | `gemini-3.5-flash-lite` | `$0.30` | `$2.50` | Standard multi-step eligibility triage |
-| `pro` | `gemini-3.6-flash` | `$1.50` | `$7.50` | Complex multi-criterion / comorbid / biomarker queries |
+| `flash` | `gemini-3.5-flash-lite` | `$0.30` | `$2.50` | Multi-criterion, comorbid & biomarker queries |
 
 - Automatically downgrades tier when a request's `max_cost_usd` cap would be exceeded.
 - Rejects requests with `HTTP 402` if even `flash-lite` violates the configured cap or remaining daily budget.
 - Reserves an estimate for the full pipeline, then settles it with the token usage Gemini reports.
 - Caps each live run at 4 model calls and 26 seconds, then falls back to the deterministic summary.
 - The daily ledger is in memory: it resets at 00:00 UTC and on restart.
-- Tracks cumulative savings versus an always-Pro baseline via `GET /api/v1/finops/summary`.
+- Tracks cumulative savings versus an always-Flash baseline via `GET /api/v1/finops/summary`.
 
 ### 3. MCP SDK 2.x Tool Server (`app/mcp_server/server.py`)
 Built on `from mcp.server.mcpserver import MCPServer` (supporting both `stdio` and `streamable-http` transports):

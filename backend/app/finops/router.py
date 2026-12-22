@@ -10,15 +10,14 @@ from app.schemas import FinOpsReceipt, FinOpsSummary, ModelTier
 
 # Paid-tier list pricing (USD per 1M input / output tokens, output includes thinking tokens).
 # Source: https://ai.google.dev/gemini-api/docs/pricing (checked 2026-12-21).
-# gemini-3.6-flash uses the price effective 2027-01-01 (promotional price until then is lower).
+# Larger Flash models took 20 s or more per triage in tests, too slow for a 30 s proxy limit.
 # gemini-3.1-flash-lite is scheduled to shut down on 2027-05-07.
 MODEL_PRICING: dict[ModelTier, tuple[str, float, float]] = {
     "flash-lite": ("gemini-3.1-flash-lite", 0.25, 1.50),
     "flash": ("gemini-3.5-flash-lite", 0.30, 2.50),
-    "pro": ("gemini-3.6-flash", 1.50, 7.50),
 }
 
-TIER_ORDER: list[ModelTier] = ["pro", "flash", "flash-lite"]
+TIER_ORDER: list[ModelTier] = ["flash", "flash-lite"]
 
 # Two agents, one call each.
 ESTIMATED_LLM_CALLS = 2
@@ -41,7 +40,7 @@ class _FinOpsLedger:
 
     def __post_init__(self) -> None:
         if self.by_tier is None:
-            self.by_tier = {"flash-lite": 0, "flash": 0, "pro": 0}
+            self.by_tier = {"flash-lite": 0, "flash": 0}
 
 
 def estimate_cost(tier: ModelTier, input_tokens: int, output_tokens: int) -> float:
@@ -111,7 +110,7 @@ class FinOpsRouter:
         complex_signals = ["comorbid", "differential", "renal", "biomarker", "interaction", "compare", "multi-"]
         hits = sum(1 for sig in complex_signals if sig in low_q)
         if hits >= 2 or len(query) > 400 or condition_count >= 3:
-            return "pro", "Complex multi-criterion clinical triage routed to Pro tier."
+            return "flash", "Complex multi-criterion clinical triage routed to Flash tier."
         if hits == 1 or len(query) > 120 or condition_count >= 2:
             return "flash", "Standard multi-step eligibility triage routed to Flash tier."
         return "flash-lite", "Focused single-condition lookup routed to Flash-Lite tier."
@@ -125,7 +124,7 @@ class FinOpsRouter:
     ) -> FinOpsReceipt:
         self._roll_ledger()
         input_tokens, output_tokens = estimate_tokens(clinical_query)
-        baseline_pro_cost = estimate_cost("pro", input_tokens, output_tokens)
+        baseline_pro_cost = estimate_cost(TIER_ORDER[0], input_tokens, output_tokens)
 
         ideal_tier, reason = self._choose_ideal_tier(clinical_query, condition_count)
         start_idx = TIER_ORDER.index(ideal_tier)

@@ -59,7 +59,7 @@ export interface GuardrailDecision {
 
 export interface FinOpsReceipt {
   selected_model: string;
-  tier: 'flash-lite' | 'flash' | 'pro';
+  tier: 'flash-lite' | 'flash';
   routing_reason: string;
   estimated_input_tokens: number;
   estimated_output_tokens: number;

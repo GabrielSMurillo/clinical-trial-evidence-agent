@@ -15,18 +15,18 @@ def test_routes_simple_query_to_flash_lite() -> None:
         max_cost_usd=0.05,
     )
     assert receipt.tier == "flash-lite"
-    assert receipt.savings_pct > 80.0
+    assert receipt.savings_pct > 25.0
 
 
-def test_routes_complex_query_to_pro_and_downgrades_under_tight_cap() -> None:
+def test_routes_complex_query_to_flash_and_downgrades_under_tight_cap() -> None:
     router = FinOpsRouter(daily_budget_usd=1.0)
-    pro_receipt = router.route_and_record(
+    flash_receipt = router.route_and_record(
         clinical_query="Compare comorbid differential renal biomarker interaction across multi-arm trials",
         condition_count=3,
         max_cost_usd=0.05,
     )
-    assert pro_receipt.tier == "pro"
-    assert pro_receipt.downgraded_for_budget is False
+    assert flash_receipt.tier == "flash"
+    assert flash_receipt.downgraded_for_budget is False
 
     downgraded = router.route_and_record(
         clinical_query="Compare comorbid differential renal biomarker interaction across multi-arm trials",

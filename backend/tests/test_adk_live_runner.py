@@ -14,7 +14,7 @@ from app.agents.orchestrator import (
     find_unknown_ids,
 )
 from app.config import Settings
-from app.connectors.clinicaltrials import SYNTHETIC_TRIALS
+from app.connectors.clinicaltrials import SYNTHETIC_TRIALS, ClinicalTrialsClient
 from app.connectors.pubmed import CURATED_PUBMED, PubMedClient
 from app.schemas import TriageReport, TriageRequest
 
@@ -128,3 +128,36 @@ def test_offline_trials_are_labeled_synthetic() -> None:
         assert trial.title.startswith("[Synthetic demo]")
         assert trial.source == "synthetic_fixture"
         assert "clinicaltrials.gov" not in trial.url
+
+
+@pytest.mark.parametrize(
+    ("criteria", "expected"),
+    [
+        ("eGFR >= 30 mL/min; 6-minute walk test", []),
+        ("EGFR exon 19 deletion or ALK rearrangement", ["EGFR", "ALK"]),
+    ],
+)
+def test_kidney_function_is_not_read_as_a_lung_cancer_gene(criteria: str, expected: list[str]) -> None:
+    study = {
+        "protocolSection": {
+            "identificationModule": {"nctId": "NCT99999099", "briefTitle": "Trial"},
+            "eligibilityModule": {"eligibilityCriteria": f"Inclusion Criteria:\n{criteria}"},
+        }
+    }
+    trial = ClinicalTrialsClient()._parse_study(study)
+    assert trial is not None
+    assert trial.required_biomarkers == expected
+
+
+@pytest.mark.asyncio
+async def test_pubmed_retries_with_broader_query(monkeypatch: pytest.MonkeyPatch) -> None:
+    seen: list[str] = []
+
+    async def fake_fetch(query: str, max_results: int) -> list:
+        seen.append(query)
+        return [CURATED_PUBMED[0][1]] if query == "COPD" else []
+
+    client = PubMedClient()
+    monkeypatch.setattr(client, "_fetch_live", fake_fetch)
+    assert await client.search_evidence("COPD rare marker", use_live_api=True, broader_query="COPD")
+    assert seen == ["COPD rare marker", "COPD"]

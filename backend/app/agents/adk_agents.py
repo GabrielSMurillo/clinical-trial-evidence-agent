@@ -46,7 +46,8 @@ def build_clinical_triage_pipeline(
             "supports the answer, say that the retrieved literature does not address it.\n"
             "3. If an abstract is marked unavailable, list the article only as further reading.\n"
             "4. Write identifiers in full, as NCT01234567 or PMID:12345678, and never invent one.\n"
-            "5. Say when a trial is marked as a synthetic demo.\n"
+            "5. Only the patient is synthetic by default. Call a trial synthetic only if its line says "
+            "SYNTHETIC DEMO; the others are real registered studies.\n"
             "6. End with: Decision support on synthetic patient data, not medical advice."
         ),
         output_key="clinical_summary",
