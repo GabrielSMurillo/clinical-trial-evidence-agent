@@ -138,14 +138,18 @@ Set `GEMINI_API_KEY` in your shell or GCP Secret Manager (`deploy/cloudrun/deplo
 
 ---
 
-## Cloud Run Deployment
+## Cloud Run Deployment (Hybrid $0/month Recommended)
 
-Manifests are provided under `deploy/cloudrun/`:
+See the full guide in [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) for the recommended **Vercel Hobby (Next.js 15 Workbench + runtime `/api/backend/*` BFF proxy) + GCP Cloud Run Always Free (FastAPI + MCP + ADK)** architecture, Artifact Registry cleanup policy (`< 0.5 GB`), Budget Alerts, and optional keyless OIDC GitHub Actions CD.
 
 ```bash
-export PROJECT_ID="your-gcp-project-id"
+export PROJECT_ID="your-personal-gcp-project-id"
 export REGION="us-central1"
+# Default: deploys backend only (pair with Vercel Hobby setting BACKEND_API_URL)
 ./deploy/cloudrun/deploy.sh
+
+# Optional: also deploy frontend on Cloud Run and/or attach Gemini Secret Manager key
+DEPLOY_FRONTEND=true USE_GEMINI_SECRET=true DAILY_BUDGET_USD=1.00 ./deploy/cloudrun/deploy.sh
 ```
 
 ---
@@ -156,7 +160,8 @@ export REGION="us-central1"
 clinical-trial-evidence-agent/
 ├── .github/workflows/
 │   ├── ci.yml                 # Backend ruff/pytest + Frontend tsc/lint/build
-│   └── agent-evals.yml        # Automated golden-dataset eval gates + report artifact
+│   ├── agent-evals.yml        # Automated golden-dataset eval gates + report artifact
+│   └── deploy-cloudrun.yml    # Optional manual keyless OIDC Cloud Run deploy
 ├── backend/
 │   ├── app/
 │   │   ├── agents/            # Google ADK 2.x pipeline, eligibility engine & orchestrator
@@ -170,10 +175,15 @@ clinical-trial-evidence-agent/
 │   │   └── schemas.py         # Strict Pydantic v2 schemas
 │   ├── evals/                 # 13-case golden dataset & CI evaluation harness
 │   ├── tests/                 # 20 unit, API, MCP stdio/ADK Runner & eval regression tests
+│   ├── .dockerignore
 │   ├── Dockerfile
 │   └── pyproject.toml
-├── frontend/                  # Next.js 15.5.31 / React 19.3.1 interactive workbench
-├── deploy/cloudrun/           # Cloud Run Knative YAML + deploy.sh
+├── docs/
+│   ├── DEPLOYMENT.md          # Hybrid Vercel + Cloud Run Free-Tier deployment guide
+│   ├── workbench-guardrail-block.png
+│   └── workbench-triage.png
+├── frontend/                  # Next.js 15.5.31 / React 19.3.1 workbench + /api/backend BFF
+├── deploy/cloudrun/           # Cloud Run Knative YAML, AR cleanup policy + deploy.sh
 ├── docker-compose.yml
 ├── Makefile
 └── LICENSE                    # MIT

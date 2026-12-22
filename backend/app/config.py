@@ -20,6 +20,7 @@ class Settings(BaseSettings):
     daily_budget_usd: float = 5.00
     request_timeout_seconds: float = 8.0
     cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000,https://portfolio-gabriel-murillo.vercel.app"
+    cors_origin_regex: str | None = None
 
     @property
     def cors_origin_list(self) -> list[str]:

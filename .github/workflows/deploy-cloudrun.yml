@@ -1,0 +1,57 @@
+name: Deploy Cloud Run (OIDC)
+
+on:
+  workflow_dispatch:
+    inputs:
+      deploy_frontend:
+        description: "Also deploy Next.js frontend to Cloud Run (false = Hybrid Vercel frontend)"
+        type: boolean
+        default: false
+      use_gemini_secret:
+        description: "Attach GEMINI_API_KEY from GCP Secret Manager (gemini-api-key:latest)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  deploy:
+    name: Deploy to Cloud Run
+    runs-on: ubuntu-latest
+    env:
+      GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+      GCP_REGION: ${{ vars.GCP_REGION || 'us-central1' }}
+      GCP_WORKLOAD_IDENTITY_PROVIDER: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+      GCP_SERVICE_ACCOUNT: ${{ vars.GCP_SERVICE_ACCOUNT }}
+    steps:
+      - name: Validate required GCP repository variables
+        run: |
+          missing=()
+          [[ -z "${GCP_PROJECT_ID}" ]] && missing+=("GCP_PROJECT_ID")
+          [[ -z "${GCP_WORKLOAD_IDENTITY_PROVIDER}" ]] && missing+=("GCP_WORKLOAD_IDENTITY_PROVIDER")
+          [[ -z "${GCP_SERVICE_ACCOUNT}" ]] && missing+=("GCP_SERVICE_ACCOUNT")
+          if (( ${#missing[@]} > 0 )); then
+            echo "::error::Missing required GitHub repository variables: ${missing[*]}. See docs/DEPLOYMENT.md to configure keyless Workload Identity Federation (OIDC)."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+
+      - name: Authenticate to Google Cloud (Keyless OIDC)
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
+
+      - name: Set up gcloud CLI
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Run Free-Tier-hardened Cloud Run deploy
+        env:
+          PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+          REGION: ${{ vars.GCP_REGION || 'us-central1' }}
+          DEPLOY_FRONTEND: ${{ inputs.deploy_frontend }}
+          USE_GEMINI_SECRET: ${{ inputs.use_gemini_secret }}
+        run: ./deploy/cloudrun/deploy.sh

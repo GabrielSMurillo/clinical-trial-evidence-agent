@@ -21,6 +21,10 @@ from app.schemas import FinOpsSummary, SyntheaPatient, TriageReport, TriageReque
 settings = get_settings()
 orchestrator = ClinicalTriageOrchestrator(settings=settings)
 EVAL_REPORT_PATH = Path(__file__).resolve().parents[1] / "evals" / "eval_report.json"
+if not EVAL_REPORT_PATH.exists():
+    _cwd_eval_report = Path.cwd() / "evals" / "eval_report.json"
+    if _cwd_eval_report.exists():
+        EVAL_REPORT_PATH = _cwd_eval_report
 
 app = FastAPI(
     title=settings.app_name,
@@ -34,6 +38,7 @@ app = FastAPI(
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origin_list,
+    allow_origin_regex=settings.cors_origin_regex,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
