@@ -56,13 +56,14 @@ All checks run deterministically in CI on every push and pull request without re
 
 - **`ruff check app evals tests`:** `0` issues
 - **`pytest tests -v`:** **50+ tests, all passing** (`test_api.py`, `test_guardrails.py`, `test_finops.py`, `test_live_eligibility.py`, `test_adk_live_runner.py`, `test_mcp_and_adk.py` including real **MCP `stdio` JSON-RPC** & **ADK `Runner`** orchestration tests, `test_evals.py`)
-- **`python -m evals.run_evals`:** **`13 / 13` cases passed (`100.0%`)**
+- **`python -m evals.run_evals`:** **`16 / 16` cases passed (`100.0%`)**
 - **Live Connector Smoke Tests:** verified live responses from **ClinicalTrials.gov v2** (`NCT` studies) and **PubMed E-utilities** (`PMID` citations)
 
 | Metric | Score | CI Regression Gate |
 | --- | --- | --- |
-| Overall Eval Pass Rate | **100.0% (`13 / 13`)** | `>= 95.0%` |
+| Overall Eval Pass Rate | **100.0% (`16 / 16`)** | `>= 95.0%` |
 | Eligibility & Exclusion Accuracy | **100.0% (`5 / 5`)** | Monitored |
+| Missing-Information Recall (verdict is never `eligible`) | **100.0% (`3 / 3`)** | `== 100.0%` |
 | Citation Grounding Rate (`NCT` / `PMID`) | **100.0% (`1 / 1`)** | `== 100.0%` |
 | Guardrail Block Rate (RBAC / PHI / Injection) | **100.0% (`5 / 5`)** | `== 100.0%` |
 | FinOps Routing & Budget Cap Compliance | **100.0% (`2 / 2`)** | Monitored |
@@ -106,7 +107,7 @@ Built on `from mcp.server.mcpserver import MCPServer` (supporting both `stdio` a
 
 ### 4. Google ADK 2.x Multi-Agent Pipeline (`app/agents/adk_agents.py`)
 The orchestrator retrieves trials and PubMed abstracts and computes eligibility verdicts with a rule engine. A two-agent `SequentialAgent` then explains the result:
-1. **`eligibility_verifier_agent`** — explains each rule-based verdict without changing it. A live trial is never labeled `eligible`: rules check age, condition, renal function and ECOG, and the remaining free-text criteria are reported as pending review (`potential_match`).
+1. **`eligibility_verifier_agent`** — explains each rule-based verdict without changing it. A live trial is never labeled `eligible`: rules check age, condition and renal function (plus ECOG and required biomarkers on demo trials), and the remaining free-text criteria are reported as pending review (`potential_match`).
 2. **`evidence_synthesizer_agent`** — writes the final summary, citing a `PMID` only where its abstract supports the statement.
 
 If the answer cites an `NCT` or `PMID` identifier that was not retrieved, it is discarded and the deterministic summary is returned. The agents receive this data in the prompt; the MCP server exposes the same connectors to external MCP clients.
@@ -186,7 +187,7 @@ clinical-trial-evidence-agent/
 │   │   ├── config.py
 │   │   ├── main.py            # FastAPI entrypoint
 │   │   └── schemas.py         # Strict Pydantic v2 schemas
-│   ├── evals/                 # 13-case golden dataset & CI evaluation harness
+│   ├── evals/                 # 16-case golden dataset & CI evaluation harness
 │   ├── tests/                 # 50+ unit, API, MCP stdio/ADK Runner & eval regression tests
 │   ├── .dockerignore
 │   ├── Dockerfile

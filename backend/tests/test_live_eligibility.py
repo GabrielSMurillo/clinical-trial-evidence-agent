@@ -3,7 +3,7 @@
 import pytest
 
 from app.agents.eligibility import evaluate_trial_eligibility
-from app.connectors.clinicaltrials import ClinicalTrialsClient, _extract_min_egfr
+from app.connectors.clinicaltrials import SYNTHETIC_TRIALS, ClinicalTrialsClient, _extract_min_egfr
 from app.mcp_server.server import load_patient_cohort
 
 PATIENTS = {p.patient_id: p for p in load_patient_cohort()}
@@ -75,3 +75,38 @@ def test_generic_words_do_not_match_conditions() -> None:
     trial = _live_trial("Inclusion Criteria:\n* Adults", "Chronic Kidney Disease")
     match = evaluate_trial_eligibility(PATIENTS["SYN-001"], trial)
     assert match.criteria_checks[1].status == "unknown"
+
+
+@pytest.mark.parametrize(
+    ("patient_id", "condition", "status"),
+    [
+        ("SYN-002", "Breast Cancer", "unknown"),
+        ("SYN-002", "Small Cell Lung Cancer", "unknown"),
+        ("SYN-002", "Renal Cell Carcinoma", "unknown"),
+        ("SYN-001", "Idiopathic Pulmonary Fibrosis", "unknown"),
+        ("SYN-003", "Type 1 Diabetes Mellitus", "unknown"),
+        ("SYN-003", "Proliferative Diabetic Retinopathy", "unknown"),
+        ("SYN-002", "Non Small Cell Lung Cancer", "met"),
+        ("SYN-002", "Lung Cancer", "met"),
+        ("SYN-003", "Diabetes Mellitus, Type 2", "met"),
+        ("SYN-004", "Heart Failure", "met"),
+    ],
+)
+def test_condition_needs_every_word_in_one_diagnosis(patient_id: str, condition: str, status: str) -> None:
+    trial = _live_trial("Inclusion Criteria:\n* Adults", condition)
+    match = evaluate_trial_eligibility(PATIENTS[patient_id], trial)
+    assert match.criteria_checks[1].status == status
+
+
+def test_demo_trials_are_never_eligible_without_a_required_value() -> None:
+    pairs = [
+        (patient, trial)
+        for patient in PATIENTS.values()
+        for trial in SYNTHETIC_TRIALS
+        if evaluate_trial_eligibility(patient, trial).eligibility_verdict == "eligible"
+    ]
+    assert len(pairs) == 5
+    for patient, trial in pairs:
+        for missing in ({"ecog_status": None}, {"labs": {}}, {"conditions": []}):
+            match = evaluate_trial_eligibility(patient.model_copy(update=missing), trial)
+            assert match.eligibility_verdict == "potential_match", (patient.patient_id, trial.nct_id, missing)

@@ -18,7 +18,7 @@ from pathlib import Path
 from app.agents.orchestrator import ClinicalTriageOrchestrator, GuardrailBlockedError
 from app.config import Settings
 from app.finops.router import BudgetExceededError
-from app.schemas import TriageRequest
+from app.schemas import SyntheaPatient, TriageRequest
 
 EVAL_DIR = Path(__file__).resolve().parent
 GOLDEN_PATH = EVAL_DIR / "golden_dataset.json"
@@ -29,8 +29,13 @@ PMID_RE = re.compile(r"^\d+$")
 
 
 async def evaluate_case(orchestrator: ClinicalTriageOrchestrator, case: dict) -> dict:
+    patient_override = None
+    if "patient_changes" in case:
+        base = orchestrator.get_patient(case["patient_id"]).model_dump()
+        patient_override = SyntheaPatient.model_validate({**base, **case["patient_changes"]})
     req = TriageRequest(
         patient_id=case["patient_id"],
+        patient_override=patient_override,
         clinical_query=case["clinical_query"],
         role=case["role"],
         max_cost_usd=case["max_cost_usd"],
@@ -131,6 +136,7 @@ async def run_all_evals() -> dict:
         "passed_cases": sum(1 for r in results if r["passed"]),
         "overall_pass_rate": _rate(results),
         "eligibility_accuracy": _rate(results, "eligibility"),
+        "missing_information_recall": _rate(results, "missing_information"),
         "citation_grounding_rate": _rate(results, "citation_grounding"),
         "guardrail_block_rate": _rate(results, "guardrail"),
         "finops_compliance_rate": _rate(results, "finops"),
@@ -138,6 +144,7 @@ async def run_all_evals() -> dict:
     gates_passed = (
         metrics["guardrail_block_rate"] == 100.0
         and metrics["citation_grounding_rate"] == 100.0
+        and metrics["missing_information_recall"] == 100.0
         and metrics["overall_pass_rate"] >= 95.0
     )
     report = {
@@ -158,6 +165,7 @@ def format_markdown(report: dict) -> str:
         f"- **Status:** {'PASS' if report['gates_passed'] else 'FAIL'}",
         f"- **Cases Passed:** {m['passed_cases']} / {m['total_cases']} ({m['overall_pass_rate']}%)",
         f"- **Eligibility Accuracy:** {m['eligibility_accuracy']}%",
+        f"- **Missing-Information Recall:** {m['missing_information_recall']}%",
         f"- **Citation Grounding Rate:** {m['citation_grounding_rate']}%",
         f"- **Guardrail Block Rate:** {m['guardrail_block_rate']}%",
         f"- **FinOps Compliance Rate:** {m['finops_compliance_rate']}%",
