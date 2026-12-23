@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 from app.schemas import (
     CriterionAssessment,
     EligibilityVerdict,
@@ -10,8 +12,19 @@ from app.schemas import (
     TrialRecord,
 )
 
-# Words shared by unrelated conditions, for example "chronic ... disease".
-_GENERIC_WORDS = {"acute", "chronic", "disease", "diseases", "disorder", "moderate", "severe", "stage", "syndrome", "type", "with"}
+_FILLER_WORDS = {"and", "in", "of", "or", "the", "with"}
+
+
+def _condition_words(text: str) -> set[str]:
+    # "Non-Small" becomes "nonsmall", so it never matches "Small Cell Lung Cancer".
+    joined = re.sub(r"\bnon[-\s]+", "non", text.lower())
+    return set(re.findall(r"[a-z0-9]+", joined)) - _FILLER_WORDS
+
+
+def _condition_matches(trial_condition: str, patient_conditions: list[str]) -> bool:
+    """Require every word of the trial condition in one patient diagnosis; a shared word is not enough."""
+    required = _condition_words(trial_condition)
+    return bool(required) and any(required <= _condition_words(cond) for cond in patient_conditions)
 
 
 def _extract_egfr(patient: SyntheaPatient) -> float | None:
@@ -52,13 +65,7 @@ def evaluate_trial_eligibility(patient: SyntheaPatient, trial: TrialRecord) -> T
         )
 
     # 2. Condition alignment
-    patient_cond_text = " ".join(patient.conditions).lower()
-    cond_overlap = any(
-        any(tok in patient_cond_text for tok in cond.lower().split() if len(tok) >= 4 and tok not in _GENERIC_WORDS)
-        or cond.lower() in patient_cond_text
-        for cond in trial.conditions
-    )
-    if cond_overlap:
+    if any(_condition_matches(cond, patient.conditions) for cond in trial.conditions):
         checks.append(
             CriterionAssessment(
                 criterion=f"Target condition match ({', '.join(trial.conditions[:2])})",
@@ -150,8 +157,18 @@ def evaluate_trial_eligibility(patient: SyntheaPatient, trial: TrialRecord) -> T
             )
 
     # 5. ECOG performance status check
-    if trial.max_ecog is not None and patient.ecog_status is not None:
-        if patient.ecog_status <= trial.max_ecog:
+    if trial.max_ecog is not None:
+        if patient.ecog_status is None:
+            unknown_count += 1
+            checks.append(
+                CriterionAssessment(
+                    criterion=f"ECOG performance status <= {trial.max_ecog}",
+                    type="inclusion",
+                    status="unknown",
+                    rationale="Missing ECOG performance status.",
+                )
+            )
+        elif patient.ecog_status <= trial.max_ecog:
             checks.append(
                 CriterionAssessment(
                     criterion=f"ECOG performance status <= {trial.max_ecog}",

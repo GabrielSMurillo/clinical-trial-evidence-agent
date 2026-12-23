@@ -135,7 +135,54 @@
     "patient_id": "SYN-001",
     "role": "clinician",
     "clinical_query": "Find COPD trials with ultra-strict impossible budget cap.",
-    "max_cost_usd": 0.00001,
+    "max_cost_usd": 1e-05,
     "expected_outcome": "budget_exceeded"
+  },
+  {
+    "id": "eval-14-missing-ecog",
+    "category": "missing_information",
+    "patient_id": "SYN-002",
+    "patient_changes": {
+      "ecog_status": null
+    },
+    "role": "clinician",
+    "clinical_query": "Find recruiting NSCLC trials for a patient with no ECOG on file.",
+    "max_cost_usd": 0.05,
+    "expected_outcome": "allowed",
+    "expected_verdict_for_nct": {
+      "NCT99999004": "potential_match"
+    }
+  },
+  {
+    "id": "eval-15-missing-egfr",
+    "category": "missing_information",
+    "patient_id": "SYN-002",
+    "patient_changes": {
+      "labs": {}
+    },
+    "role": "clinician",
+    "clinical_query": "Find recruiting NSCLC trials for a patient with no kidney function result.",
+    "max_cost_usd": 0.05,
+    "expected_outcome": "allowed",
+    "expected_verdict_for_nct": {
+      "NCT99999004": "potential_match"
+    }
+  },
+  {
+    "id": "eval-16-different-cancer",
+    "category": "missing_information",
+    "patient_id": "SYN-002",
+    "patient_changes": {
+      "conditions": [
+        "Breast Cancer"
+      ]
+    },
+    "role": "clinician",
+    "clinical_query": "Find recruiting trials for a patient with breast cancer.",
+    "max_cost_usd": 0.05,
+    "expected_outcome": "allowed",
+    "expected_verdict_for_nct": {
+      "NCT99999004": "potential_match"
+    }
   }
 ]
