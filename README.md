@@ -208,7 +208,7 @@ clinical-trial-evidence-agent/
 ## Contact
 
 **Gabriel Santiago Murillo Barragán** · AI & Data Engineer  
-- Portfolio: [portfolio-gabriel-murillo.vercel.app](https://portfolio-gabriel-murillo.vercel.app)
+- Portfolio: [gabrielmurillo.dev](https://gabrielmurillo.dev)
 - LinkedIn: [linkedin.com/in/gabriel-santiago-murillo01](https://www.linkedin.com/in/gabriel-santiago-murillo01/)
 - GitHub: [github.com/GabrielSMurillo](https://github.com/GabrielSMurillo)
 - Email: [santiagomurillob@gmail.com](mailto:santiagomurillob@gmail.com)

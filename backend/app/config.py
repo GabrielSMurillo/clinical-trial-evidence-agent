@@ -23,7 +23,7 @@ class Settings(BaseSettings):
     triage_deadline_seconds: float = 26.0
     # Hard ceiling on Gemini calls per triage (2 agents, one call each).
     adk_max_llm_calls: int = 4
-    cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000,https://portfolio-gabriel-murillo.vercel.app"
+    cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000,https://gabrielmurillo.dev,https://portfolio-gabriel-murillo.vercel.app"
     cors_origin_regex: str | None = None
 
     @property
